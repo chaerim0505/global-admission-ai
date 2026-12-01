@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ from dotenv import load_dotenv
 # On Render the variables are set in the dashboard, and existing values are never overridden.
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import FastAPI, Header  # noqa: E402
 from fastapi.responses import JSONResponse
 from google.genai import errors as genai_errors
 from httpx import TimeoutException
@@ -24,6 +25,7 @@ from admission.schemas import RequestContext
 from admission.scope import check_scope
 from admission.validation import validate_request
 from admission.auth import router as auth_router
+from admission.trace import parse_prompt_version, traced
 
 # 도구 호출 로그(ARCHITECTURE.md 8절). Render 로그에서 확인한다.
 logging.basicConfig(
@@ -206,10 +208,32 @@ def intake(request: ParseRequest):
 from admission.orchestrator import run_root_agent
 
 
-@app.post("/agent/run")
-def run_agent(request: ParseRequest):
-    """Root Agent를 실행한다."""
+def _result_ids(result: dict) -> list[str]:
+    """Programme ids in an agent result, for the trace record."""
+    recommendation = result.get("recommendation") or {}
+    ids = [c.get("programId") for c in recommendation.get("candidates") or []]
+    ids += [item.get("candidate_id") for item in result.get("catalogueMatches") or []]
+    return [i for i in ids if i]
 
+
+@app.post("/agent/run")
+def run_agent(request: ParseRequest, x_request_id: str | None = Header(default=None)):
+    """Root Agent를 실행한다. 요청마다 logs/trace.jsonl 에 한 줄을 남긴다."""
+    previous = request.previousContext.model_dump(exclude_none=True) if request.previousContext else None
+    with traced("chat", input={"text": request.text, "previous": previous}, prompt_version=parse_prompt_version(),
+                request_id=x_request_id) as record:
+        response = _run_agent(request)
+        if isinstance(response, JSONResponse):
+            record["outcome"] = "error"
+            record["error"] = json.loads(response.body).get("error", {}).get("code")
+        else:
+            record["parsed"] = response.get("context")
+            record["results"] = _result_ids(response)
+            record["outcome"] = response.get("stage")
+        return response
+
+
+def _run_agent(request: ParseRequest):
     try:
         return run_root_agent(
             text=request.text,

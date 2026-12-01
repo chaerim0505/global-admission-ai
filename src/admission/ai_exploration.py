@@ -45,6 +45,8 @@ FIELD_LABELS = {
 }
 
 MAX_RESULTS = 5
+# build_prompt()을 바꾸면 올린다(추적 기록·evals에 남는 버전).
+PROMPT_VERSION = "explore v1"
 STATUS = "ai_suggested"
 
 # 웹 검색 한 번의 제한 시간과 재시도 횟수. 시간 초과(504)가 나면 한 번만 다시 시도한다.

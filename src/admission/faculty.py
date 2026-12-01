@@ -29,6 +29,8 @@ EXCLUDED_WORDS = (
 )
 HONORIFICS = r"(?:prof(?:essor)?|dr|mr|mrs|ms|miss|sir|dame|assoc\.?\s*prof|assistant\s+prof)\.?"
 DEGREES = r"(?:ph\.?\s*d|d\.?\s*phil|m\.?\s*sc|b\.?\s*sc|m\.?\s*eng|meng|msc|bsc|pe|frs|freng|fieee|ieee fellow)\.?"
+# gemini_faculty_pages()·gemini_extract_people() 프롬프트를 바꾸면 올린다.
+PROMPT_VERSION = "faculty v1"
 NOT_ALLOWED = "Advisor matching is only for master's and PhD programmes."
 
 

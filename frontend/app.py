@@ -21,6 +21,8 @@ def _secret(name: str, default: str) -> str:
 
 
 API_BASE_URL = _secret("API_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
+# show_official_search()의 프롬프트를 바꾸면 올린다(추적 기록에 남는 버전).
+OFFICIAL_SEARCH_PROMPT_VERSION = "official_search v1"
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +41,7 @@ from admission.chat_summary import (  # noqa: E402
     unsupported_message,
 )
 from admission.requirement_finder import find_requirements  # noqa: E402
+from admission import trace  # noqa: E402
 from admission.recommend_v2 import (  # noqa: E402
     detect_language,
     load_catalogue as _load_catalogue,
@@ -104,6 +107,17 @@ PERIODS = {
 CSS = "<style>" + (Path(__file__).parent / "style.css").read_text(encoding="utf-8") + "</style>"
 
 _CARD_KEYS: set[str] = set()
+
+
+def trace_user() -> str | None:
+    """Who is asking, for the trace pseudonym (the address itself is never stored)."""
+    return (st.session_state.get("auth_user") or {}).get("email")
+
+
+def show_request_id(request_id: str | None) -> None:
+    """Small line under a result so a request can be found in logs/trace.jsonl."""
+    if request_id:
+        st.caption(f"{t('Request id')}: `{request_id}`")
 
 
 def card_key(prefix: str, value) -> str:
@@ -691,9 +705,12 @@ def send_message() -> None:
         default=state.get("ui_language", "en"),
     )
 
+    request_id = trace.new_request_id()
+    state["last_chat_request_id"] = request_id
     try:
         response = requests.post(
             f"{API_BASE_URL}/agent/run",
+            headers={"X-Request-Id": request_id},
             json={
                 "text": message,
                 # Chat answers plus what is already in the form, so the chat does not ask again (D2).
@@ -908,6 +925,7 @@ def show_conversation() -> None:
                 on_click=send_message,
             )
 
+    show_request_id(st.session_state.get("last_chat_request_id"))
     st.caption(
         "Intake Agent가 대화에서 조건을 추출하고 "
         "오른쪽 입력 폼에 자동 반영합니다."
@@ -1189,6 +1207,8 @@ def show_official_search(program: dict) -> None:
     english = st.session_state.get("ui_language") != "ko"
 
     if st.button("🔎 " + t("Search official admission requirements"), key="official_btn_" + uid):
+        import time as _time
+        started = _time.perf_counter()
         try:
             load_dotenv(ROOT / ".env")
             from google import genai
@@ -1269,11 +1289,22 @@ Rules:
             message = str(error)
             if "429" in message or "402" in message or "RESOURCE_EXHAUSTED" in message:
                 message = t("Gemini API quota exceeded. Please try again later.")
-            st.session_state[state_key] = {"error": message}
+            st.session_state[state_key] = {"error": message, "errorType": type(error).__name__}
+        done = st.session_state[state_key]
+        facts = [line for line in (done.get("text") or "").splitlines() if line.strip() and not line.lstrip().startswith("#")]
+        done["requestId"] = trace.log_request(
+            "requirements", started=started, user=trace_user(),
+            input={"programId": program.get("programId"), "university": program.get("universityName"),
+                   "programme": program.get("programName"), "language": "en" if english else "ko"},
+            results={"facts": len(facts), "sources": done.get("sources") or [], "blocked": done.get("blocked") or [],
+                     "unanswered": done.get("unanswered") or 0},
+            outcome="error" if done.get("error") else ("facts_shown" if facts or done.get("sources") else "no_fact_confirmed"),
+            error=done.get("errorType"), prompt_version=OFFICIAL_SEARCH_PROMPT_VERSION)
 
     result = st.session_state.get(state_key)
     if not result:
         return
+    show_request_id(result.get("requestId"))
     if result.get("error"):
         st.error(result["error"])
         return
@@ -1428,6 +1459,8 @@ def show_professor_search(program: dict) -> None:
     state_key = "professor_search_" + uid
 
     if st.button("👩‍🏫 " + t("Find professors for this programme"), key="professor_btn_" + uid):
+        import time as _time
+        started = _time.perf_counter()
         try:
             load_dotenv(ROOT / ".env")
             from google import genai
@@ -1479,11 +1512,24 @@ def show_professor_search(program: dict) -> None:
                 message = t("Gemini API quota exceeded. Please try again later.")
             elif isinstance(error, ExplorationTimeout) or "504" in message or "DEADLINE_EXCEEDED" in message:
                 message = t("Web search is taking too long right now. Please try again in a moment.")
-            st.session_state[state_key] = {"error": message}
+            st.session_state[state_key] = {"error": message, "errorType": type(error).__name__}
+        from admission.faculty import PROMPT_VERSION as FACULTY_PROMPT_VERSION
+        done = st.session_state[state_key]
+        done["requestId"] = trace.log_request(
+            "professors", started=started, user=trace_user(),
+            input={"programId": program.get("programId"), "university": program.get("universityName"),
+                   "programme": program.get("programName"),
+                   "interests": (st.session_state.get("search") or {}).get("interests")},
+            results={"professors": [p["name"] for p in done.get("professors") or []],
+                     "facultyPages": done.get("facultyPages") or [], "blockedPages": done.get("blockedPages") or [],
+                     "tried": [a.get("result") for a in done.get("tried") or []]},
+            outcome="error" if done.get("error") else ("found" if done.get("found") else "not_found"),
+            error=done.get("errorType"), prompt_version=FACULTY_PROMPT_VERSION)
 
     result = st.session_state.get(state_key)
     if not result:
         return
+    show_request_id(result.get("requestId"))
     if result.get("error"):
         st.error(result["error"])
         return
@@ -1657,8 +1703,25 @@ def show_results(programs: list[dict] | None = None) -> None:
         st.info(t("Enter your conditions and search first."))
         return
 
+    import hashlib
+    import time as _time
+
+    started = _time.perf_counter()
     with st.spinner(t("Searching official university websites for more programmes...")):
         outcome, notice = compute_recommendations(context)
+    # one trace record per submitted search (Streamlit reruns this function on every click)
+    search_key = hashlib.sha256(json.dumps(context, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    if st.session_state.get("traced_search", {}).get("key") != search_key:
+        from admission.ai_exploration import PROMPT_VERSION as EXPLORE_PROMPT_VERSION
+        request_id = trace.log_request(
+            "recommend", started=started, user=trace_user(), input=context,
+            parsed=v2_context(context),
+            results=[{"programId": p.get("programId"), "university": p.get("universityName"),
+                      "tier": p.get("admissionTier"), "source": p.get("source")} for p in outcome["results"]],
+            outcome=("shortfall" if outcome["shortfallReason"] else "recommended") if outcome["results"] else "no_result",
+            error="web_search_unavailable" if notice else None,
+            prompt_version=EXPLORE_PROMPT_VERSION if outcome["shortfallReason"] else None)
+        st.session_state["traced_search"] = {"key": search_key, "id": request_id}
     if notice:
         st.caption(f"{t('Web search unavailable')}: {notice}")
 
@@ -1677,6 +1740,7 @@ def show_results(programs: list[dict] | None = None) -> None:
         show_recommendation_card(program)
 
     show_scholarships(context, results)
+    show_request_id(st.session_state.get("traced_search", {}).get("id"))
 
 
 

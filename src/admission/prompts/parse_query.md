@@ -4,6 +4,11 @@
 > 출력 스키마: `src/admission/schemas/request_context.schema.json` (Gemini `response_json_schema`로 강제).
 > 바꾸면 evals를 다시 실행한다: `PYTHONPATH=src python evals/run_evals.py --live` (EVAL_DESIGN.md 5절 게이트).
 
+prompt_version: 1
+
+변경 이력 (본문을 바꾸면 버전을 올리고 한 줄 추가한다. 버전은 추적 기록 `prompt_version`에 남는다):
+- v1 (2026-12-01): 버전 표기 시작. 본문은 2026-11-25 커밋 `7eb4956`과 같다.
+
 ---
 너는 입학 상담 서비스의 사용자 입력 추출기다.
 사용자의 말을 RequestContext JSON으로 변환한다.

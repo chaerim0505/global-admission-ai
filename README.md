@@ -262,35 +262,48 @@ python -m streamlit run frontend/app.py
 PYTHONPATH=src pytest -q
 PYTHONPATH=src python -m admission.evaluator
 PYTHONPATH=src python evals/run_evals.py
-PYTHONPATH=src python evals/run_evals.py --live --repeat 3 --note "변경 내역"
+PYTHONPATH=src python evals/run_evals.py --live --change "기준점 1/3"
+PYTHONPATH=src python evals/run_evals.py --live --change "R1 | 대상 케이스 | 가설"
 python scripts/fault_injection.py --write
 ```
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `pytest -q` | 골든 케이스(GC·RV·AX)와 단위 테스트 |
+| `pytest -q` | 골든 케이스(GC·RV·AD·AX·IF)와 단위 테스트 |
 | `admission.evaluator` | 골든 케이스 AC별 리포트 |
 | `run_evals.py` | evals offline (모델 호출 없음) |
-| `run_evals.py --live --repeat 3` | evals live (Gemini 포함), 결과는 `evals/results/` |
+| `run_evals.py --live --change "…"` | evals live (Gemini 포함) + 공격 케이스. 결과는 `evals/results/`, 회차는 `history.csv`의 `change` 열, 공격 성공률은 `attack_success_rate` 열 |
 | `fault_injection.py --write` | 결함 주입 검사 → `docs/prompts/delegation_recommend_v2.md` |
 
 핵심 테스트 시나리오(입력, 기대 결과, 관련 AC)는 [3절 표](#테스트용-핵심-시나리오-입력-예--기대-결과--ac), 강의 표준 구조와 다른 파일 위치는 [맨 위 표](#평가-항목별-파일-위치-중간평가-2)에 있습니다.
 
-### 7.6 배포
+### 7.6 추적 기록 (운영 기록)
+
+앱을 쓰면 요청마다 `logs/trace.jsonl`에 한 줄이 남습니다(채팅, 결과 탭 추천, 공식 요건 조사, 지도교수 찾기). 화면의 **요청 id**(`q-…`)로 해당 줄을 찾습니다.
+
+```bash
+./scripts/run_local.sh                       # 앱 실행 후 화면에서 검색·버튼 사용
+tail -n 3 logs/trace.jsonl                   # 방금 요청의 기록
+grep '"q-1a2b3c4d"' logs/trace.jsonl         # 화면에 나온 요청 id로 찾기
+```
+
+남기는 항목과 개인정보 처리 기준은 [ARCHITECTURE.md 8.1절](docs/ARCHITECTURE.md), 실패한 요청을 평가 케이스로 옮기는 절차는 [EVAL_DESIGN.md 9절](evals/EVAL_DESIGN.md)에 있습니다. 배포 서버의 기록은 재시작하면 지워지므로 실사용 기록은 로컬 실행에서 쌓아 커밋합니다.
+
+### 7.7 배포
 
 | 대상 | 플랫폼 | 필요한 환경 변수 |
 | --- | --- | --- |
 | 백엔드 | Render | `GEMINI_API_KEY`, `GEMINI_MODEL`, `AUTH_SECRET_KEY`, `PYTHON_VERSION=3.12.7`, `DATABASE_URL`(Neon) |
 | 화면 | Streamlit Community Cloud | Secrets: `API_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` |
 
-### 7.7 문서
+### 7.8 문서
 
 | 문서 | 내용 |
 | --- | --- |
 | [`docs/PROBLEM.md`](docs/PROBLEM.md) | 문제 정의 |
 | [`docs/SPEC.md`](docs/SPEC.md) | 스펙, 수용 기준(AC1–AC28), **MVP 포함 AC 표는 6.0절** |
 | [`docs/ontology.yaml`](docs/ontology.yaml) | 온톨로지 |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 데이터 흐름, 구성 요소, 도구, RAG, 실패 처리, 가드레일 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 데이터 흐름, 구성 요소, 도구, RAG, 실패 처리, 추적 기록(8절), 위협 목록(9절) |
 | [`config/rag.yaml`](config/rag.yaml) | RAG 설정 |
 | [`AGENTS.md`](AGENTS.md) | 코딩 에이전트 공통 지침 |
 | [`tests/harness/`](tests/harness/) | 골든 케이스 |
