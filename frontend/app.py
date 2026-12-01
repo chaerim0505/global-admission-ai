@@ -848,6 +848,18 @@ def send_message() -> None:
             "text": assistant_text,
         })
 
+    except requests.HTTPError as error:
+        # 422: the server rejected the request; name the fields so the user (and the trace) can tell why
+        fields = []
+        try:
+            fields = [".".join(str(p) for p in item.get("loc", [])[1:]) for item in error.response.json().get("detail", [])]
+        except Exception:
+            pass
+        history.append({
+            "role": "assistant",
+            "text": f"{t('The server could not read this request')} (HTTP {error.response.status_code})"
+                    + (f": {', '.join(f for f in fields if f)}" if fields else ""),
+        })
     except requests.RequestException as error:
         history.append({
             "role": "assistant",

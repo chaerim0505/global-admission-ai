@@ -9,7 +9,9 @@ from dotenv import load_dotenv
 # On Render the variables are set in the dashboard, and existing values are never overridden.
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-from fastapi import FastAPI, Header  # noqa: E402
+from fastapi import FastAPI, Header, Request  # noqa: E402
+from fastapi.exception_handlers import request_validation_exception_handler  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.responses import JSONResponse
 from google.genai import errors as genai_errors
 from httpx import TimeoutException
@@ -25,7 +27,7 @@ from admission.schemas import RequestContext
 from admission.scope import check_scope
 from admission.validation import validate_request
 from admission.auth import router as auth_router
-from admission.trace import parse_prompt_version, traced
+from admission.trace import log_request, parse_prompt_version, traced
 
 # 도구 호출 로그(ARCHITECTURE.md 8절). Render 로그에서 확인한다.
 logging.basicConfig(
@@ -36,6 +38,23 @@ logging.basicConfig(
 app = FastAPI(title="Admission AI", version="0.2.0")
 app.include_router(program_router)
 app.include_router(auth_router)
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, error: RequestValidationError):
+    """A request rejected before it reaches the endpoint (HTTP 422) still leaves a trace line.
+
+    Only the field paths and error types are kept, never the submitted values.
+    """
+    if request.url.path == "/agent/run":
+        import time
+
+        fields = [".".join(str(part) for part in item.get("loc", ())) + " " + str(item.get("type"))
+                  for item in error.errors()]
+        log_request("chat", started=time.perf_counter(), input={"invalidFields": fields},
+                    outcome="invalid_request", error="RequestValidationError",
+                    request_id=request.headers.get("x-request-id"), prompt_version=parse_prompt_version())
+    return await request_validation_exception_handler(request, error)
+
 
 class ParseRequest(BaseModel):
     """자연어 입력과 이전 대화 조건을 받는다."""
