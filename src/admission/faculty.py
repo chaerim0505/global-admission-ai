@@ -260,6 +260,7 @@ def find_professors(program: dict, context: dict | None, *, find_pages, check, f
     pages: list[str] = []
     tried: list[dict] = []
     blocked: list[str] = []
+    opened: list[str] = []  # official pages that opened but gave no confirmed professor (e.g. JavaScript lists)
     seen: set[str] = set()
     # find_pages may be a generator: pages after the first good one (e.g. a slow web search) are never asked for
     for url in islice(iter(find_pages(program) or []), max_pages):
@@ -279,6 +280,8 @@ def find_professors(program: dict, context: dict | None, *, find_pages, check, f
         tried.append({"url": real, "result": f"{len(people)} professors confirmed of {len(candidates)} names"
                       if candidates else "no names in the page text (may load with JavaScript)"})
         if not people:
+            if real not in opened:
+                opened.append(real)
             continue
         pages.append(real)
         for person in people:
@@ -319,6 +322,7 @@ def find_professors(program: dict, context: dict | None, *, find_pages, check, f
         "facultyPages": pages,
         "tried": tried,
         "blockedPages": [] if professors else blocked,
+        "openedPages": [] if professors else opened,
         "found": bool(professors),
     }
 

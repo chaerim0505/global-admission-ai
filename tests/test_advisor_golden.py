@@ -298,3 +298,12 @@ def test_school_wide_list_keeps_only_the_programmes_department():
     cs = [{"name": "P", "title": "Professor of Computer Science"}, {"name": "Q", "title": "Senior Lecturer"},
           {"name": "R", "title": "Reader in Computer Science"}, {"name": "S", "title": "Professor of Computing"}]
     assert in_department(cs, {"engineeringFields": ["computing"]}) == cs
+
+
+def test_an_official_page_that_opens_without_readable_names_is_offered_as_a_link():
+    """A JavaScript-built list: the page is real (it opened), so it is offered; no names are guessed."""
+    url = "https://uee.unist.ac.kr/people/professor/"
+    result = find_professors({"programId": "p", "degreeLevel": "master"}, {"applicantType": "master"},
+                             find_pages=lambda p: [url], check=lambda u: u, fetch=lambda u: "",
+                             extract=lambda text, p: [], today="2026-11-25")
+    assert result["found"] is False and result["openedPages"] == [url]

@@ -1144,7 +1144,8 @@ def official_link_ok(url: str, domains: tuple[str, ...]) -> str | None:
     return url if status == 200 else None
 
 
-def official_link_noting_blocked(url: str, domains: tuple[str, ...], blocked: list[str]) -> str | None:
+def official_link_noting_blocked(url: str, domains: tuple[str, ...], blocked: list[str],
+                                 unanswered: set | None = None) -> str | None:
     """official_link_ok, and an official page that refuses automatic reading (403) is noted in `blocked`.
 
     A blocked page is never used to confirm a fact; it is only offered as a link for the user to open.
@@ -1157,14 +1158,17 @@ def official_link_noting_blocked(url: str, domains: tuple[str, ...], blocked: li
     status, _ = fetch_page_text(url)
     if status == 403 and url not in blocked:
         blocked.append(url)
+    if status is None and unanswered is not None:
+        unanswered.add(url)  # no answer at all (time-out or refused connection)
     return url if status == 200 else None
 
 
-def clean_report_links(text: str, domains: tuple[str, ...], blocked: list[str] | None = None) -> str:
+def clean_report_links(text: str, domains: tuple[str, ...], blocked: list[str] | None = None,
+                       unanswered: set | None = None) -> str:
     """Keep each fact only with an official link whose page actually states it."""
     from admission.requirement_finder import fetch_page_text, keep_supported_facts
     blocked = [] if blocked is None else blocked
-    return keep_supported_facts(text, lambda u: official_link_noting_blocked(u, domains, blocked),
+    return keep_supported_facts(text, lambda u: official_link_noting_blocked(u, domains, blocked, unanswered),
                                 lambda url: fetch_page_text(url)[1],
                                 lambda url: page_link(url).removeprefix(" · "))
 
@@ -1250,16 +1254,17 @@ Rules:
                     config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0),
                 )
                 blocked: list[str] = []
-                text = clean_report_links(response.text or "", domains, blocked)
+                unanswered: set = set()
+                text = clean_report_links(response.text or "", domains, blocked, unanswered)
                 citations = []
                 from admission.requirement_finder import grounding_urls
                 for url in dict.fromkeys(grounding_urls(response)):
-                    good = official_link_noting_blocked(url, domains, blocked)
+                    good = official_link_noting_blocked(url, domains, blocked, unanswered)
                     if good and good not in citations:
                         citations.append(good)
 
             st.session_state[state_key] = {"text": text, "sources": citations, "model": model,
-                                           "blocked": blocked[:6]}
+                                           "blocked": blocked[:6], "unanswered": len(unanswered)}
         except Exception as error:
             message = str(error)
             if "429" in message or "402" in message or "RESOURCE_EXHAUSTED" in message:
@@ -1282,6 +1287,9 @@ Rules:
                       "Please open the official pages below."))
             for url in result["blocked"]:
                 st.markdown("- 🏛 " + page_link(url).removeprefix(" · "))
+        elif result.get("unanswered"):
+            st.info(t("The university's website did not answer our server (some sites limit access from abroad), "
+                      "so no fact is shown. Please use the University website link above."))
         else:
             st.info(t("No fact could be confirmed on an official page. The university's website may block "
                       "automatic checking. Please use the University website link above."))
@@ -1449,7 +1457,10 @@ def show_professor_search(program: dict) -> None:
                     research=research_for,
                 )
             remember_pages(program, result["facultyPages"])
-            if not result["found"] and not result.get("blockedPages") and result.get("tried"):
+            result["homePage"] = f"https://{domains[0]}"
+            unanswered = [a for a in result.get("tried") or [] if a["result"] == "page did not answer"]
+            if not result["found"] and result.get("tried") and len(unanswered) < len(result["tried"]) \
+                    and not result.get("blockedPages") and not result.get("openedPages"):
                 result["departmentPage"] = department_page(result["tried"], lambda u: check_faculty_page(u, domains))
             if search_errors:
                 last = str(search_errors[-1])
@@ -1478,21 +1489,33 @@ def show_professor_search(program: dict) -> None:
         return
     st.markdown("### " + t("Professors in this programme's department"))
     if not result.get("found"):
+        # Every case ends with somewhere real to go: an official page that exists, or the university website.
+        tried = result.get("tried") or []
+        unanswered = tried and all(a["result"] == "page did not answer" for a in tried)
         if result.get("blockedPages"):
             st.info(t("This department's official faculty page does not allow automatic reading. "
                       "Please open it to see the professors."))
-            for url in result["blockedPages"]:
+            for url in result["blockedPages"][:3]:
                 st.markdown(f"🏛 {t('Official faculty page')}{page_link(url)}")
-            return
-        if result.get("searchQuota"):
+        elif result.get("openedPages"):
+            st.info(t("Found the department's official page, but its professor list could not be read "
+                      "automatically. Please open it to see the professors."))
+            for url in result["openedPages"][:3]:
+                st.markdown(f"🏛 {t('Official page')}{page_link(url)}")
+        elif result.get("searchQuota"):
             st.warning(t("Gemini API quota exceeded. Please try again later."))
         elif result.get("searchSlow"):
             st.info(t("Web search is taking too long right now. Please try again in a moment."))
+        elif unanswered:
+            st.info(t("The university's website did not answer our server (some sites limit access from abroad). "
+                      "Please check the university website."))
         else:
             st.info(t("Could not confirm professors on an official faculty page for this programme. "
                       "Please check the department's website."))
-            if result.get("departmentPage"):
-                st.markdown(f"🏛 {t('Official department page')}{page_link(result['departmentPage'])}")
+        if result.get("departmentPage"):
+            st.markdown(f"🏛 {t('Official department page')}{page_link(result['departmentPage'])}")
+        elif not (result.get("blockedPages") or result.get("openedPages")) and result.get("homePage"):
+            st.markdown(f"🏛 {t('University website')}{page_link(result['homePage'])}")
         if result.get("tried"):
             with st.expander(t("Pages checked")):
                 for attempt in result["tried"]:
