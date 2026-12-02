@@ -1189,48 +1189,40 @@ def clean_report_links(text: str, domains: tuple[str, ...], blocked: list[str] |
                                 lambda url: page_link(url).removeprefix(" · "))
 
 
-OFFICIAL_SEARCH_TIMEOUT_MS = 120_000
+OFFICIAL_SEARCH_TIMEOUT_MS = 120_000  # the card gives up after this (feedback 1-3)
+OFFICIAL_SEARCH_GEMINI_MS = 90_000
 
 
-def show_official_search(program: dict) -> None:
-    """Button on each card: Gemini researches the official site and writes a report (demo flow).
+def research_official_site(program: dict, english: bool, unknown_site: str) -> dict:
+    """Gemini researches the programme on the official site; every link and fact is then checked.
 
-    Every link in the report and every citation is checked: it must open (HTTP 200) on the
-    university's official domain. Links that fail are removed, never shown as "not found".
+    Runs in a background thread (see show_official_search), so it must not use st.* or t():
+    messages it may need are passed in. Returns the result stored for the card.
     """
-    import hashlib
     import os
 
     from dotenv import load_dotenv
+    from google import genai
+    from google.genai import types
 
-    uid = hashlib.sha256(str(program.get("programId", program)).encode()).hexdigest()[:16]
-    state_key = "official_search_" + uid
-    english = st.session_state.get("ui_language") != "ko"
+    from admission.requirement_finder import grounding_urls
 
-    if st.button("🔎 " + t("Search official admission requirements"), key="official_btn_" + uid,
-                 help=t("Takes up to 2 minutes. If it takes longer, the search stops and you can press the button again.")):
-        import time as _time
-        started = _time.perf_counter()
-        try:
-            load_dotenv(ROOT / ".env")
-            from google import genai
-            from google.genai import types
+    load_dotenv(ROOT / ".env")
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is missing.")
 
-            api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-            model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-            if not api_key:
-                raise ValueError("GEMINI_API_KEY is missing.")
+    domains = program_domains(program)
+    if not domains:
+        raise ValueError(unknown_site)
+    university = program.get("universityNameEnglish") or program.get("universityName", "")
+    degree = {"undergraduate": "undergraduate (bachelor's)", "master": "master's", "phd": "PhD"}.get(
+        program.get("degreeLevel"), program.get("degreeLevel", ""))
+    start = program.get("programPageUrl") or f"https://{domains[0]}"
+    language = "English" if english else "Korean"
 
-            domains = program_domains(program)
-            if not domains:
-                raise ValueError(t("Official university website is not known for this result."))
-            university = program.get("universityNameEnglish") or program.get("universityName", "")
-            degree = {"undergraduate": "undergraduate (bachelor's)", "master": "master's", "phd": "PhD"}.get(
-                program.get("degreeLevel"), program.get("degreeLevel", ""))
-            start = program.get("programPageUrl") or f"https://{domains[0]}"
-            language = "English" if english else "Korean"
-
-            prompt = f"""You are an international university admissions research assistant.
+    prompt = f"""You are an international university admissions research assistant.
 Research this programme for an INTERNATIONAL applicant, using ONLY the university's official website
 ({", ".join(domains)} and their subdomains), including its admission guide (prospectus / 모집요강) PDFs.
 
@@ -1271,40 +1263,106 @@ Rules:
   overall minimum score (e.g. IELTS 6.5, TOEFL iBT 90), one fact per line.
 - Write in {language}."""
 
-            with st.spinner(t("Searching official university admission requirements...")):
-                # stop waiting after OFFICIAL_SEARCH_TIMEOUT_MS instead of leaving the card spinning (feedback 1-3)
-                client = genai.Client(api_key=api_key,
-                                      http_options=types.HttpOptions(timeout=OFFICIAL_SEARCH_TIMEOUT_MS))
-                response = client.models.generate_content(
-                    model=model, contents=prompt,
-                    config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0),
-                )
-                blocked: list[str] = []
-                unanswered: set = set()
-                text = clean_report_links(response.text or "", domains, blocked, unanswered)
-                citations = []
-                from admission.requirement_finder import grounding_urls
-                for url in dict.fromkeys(grounding_urls(response)):
-                    good = official_link_noting_blocked(url, domains, blocked, unanswered)
-                    if good and good not in citations:
-                        citations.append(good)
+    # the model gets 90 s; the rest of OFFICIAL_SEARCH_TIMEOUT_MS is for checking the links it gave
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=OFFICIAL_SEARCH_GEMINI_MS))
+    response = client.models.generate_content(
+        model=model, contents=prompt,
+        config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0),
+    )
+    blocked: list[str] = []
+    unanswered: set = set()
+    text = clean_report_links(response.text or "", domains, blocked, unanswered)
+    citations = []
+    for url in dict.fromkeys(grounding_urls(response)):
+        good = official_link_noting_blocked(url, domains, blocked, unanswered)
+        if good and good not in citations:
+            citations.append(good)
+    return {"text": text, "sources": citations, "model": model, "blocked": blocked[:6], "unanswered": len(unanswered)}
 
-            st.session_state[state_key] = {"text": text, "sources": citations, "model": model,
-                                           "blocked": blocked[:6], "unanswered": len(unanswered)}
-        except Exception as error:
-            known = error_message(error)
-            message = t(known) if known else str(error)
-            st.session_state[state_key] = {"error": message, "errorType": type(error).__name__}
-        done = st.session_state[state_key]
-        facts = [line for line in (done.get("text") or "").splitlines() if line.strip() and not line.lstrip().startswith("#")]
-        done["requestId"] = trace.log_request(
-            "requirements", started=started, user=trace_user(),
-            input={"programId": program.get("programId"), "university": program.get("universityName"),
-                   "programme": program.get("programName"), "language": "en" if english else "ko"},
-            results={"facts": len(facts), "sources": done.get("sources") or [], "blocked": done.get("blocked") or [],
-                     "unanswered": done.get("unanswered") or 0},
-            outcome="error" if done.get("error") else ("facts_shown" if facts or done.get("sources") else "no_fact_confirmed"),
-            error=done.get("errorType"), prompt_version=OFFICIAL_SEARCH_PROMPT_VERSION)
+
+@st.cache_resource
+def search_pool():
+    """Threads for the official searches, shared by all sessions of this app."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    return ThreadPoolExecutor(max_workers=4, thread_name_prefix="official-search")
+
+
+def log_official_search(program: dict, english: bool, started: float, done: dict, outcome: str | None = None) -> str:
+    facts = [line for line in (done.get("text") or "").splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    return trace.log_request(
+        "requirements", started=started, user=trace_user(),
+        input={"programId": program.get("programId"), "university": program.get("universityName"),
+               "programme": program.get("programName"), "language": "en" if english else "ko"},
+        results={"facts": len(facts), "sources": done.get("sources") or [], "blocked": done.get("blocked") or [],
+                 "unanswered": done.get("unanswered") or 0},
+        outcome=outcome or ("error" if done.get("error") else
+                            ("facts_shown" if facts or done.get("sources") else "no_fact_confirmed")),
+        error=done.get("errorType"), prompt_version=OFFICIAL_SEARCH_PROMPT_VERSION)
+
+
+@st.fragment(run_every=2)
+def official_search_progress(program: dict, uid: str, english: bool) -> None:
+    """While a search runs: elapsed time and a Cancel button; the rest of the page stays usable.
+
+    Polls every 2 seconds. A finished search is stored and the page redrawn; after
+    OFFICIAL_SEARCH_TIMEOUT_MS the search is given up with a message (feedback 1-3: time-out and cancel).
+    """
+    import time
+
+    job_key, state_key = "official_job_" + uid, "official_search_" + uid
+    job = st.session_state.get(job_key)
+    if not job:
+        return
+    future, elapsed = job["future"], time.perf_counter() - job["started"]
+    if future.done() or elapsed * 1000 > OFFICIAL_SEARCH_TIMEOUT_MS:
+        if future.done():
+            try:
+                done = future.result()
+            except Exception as error:
+                known = error_message(error)
+                done = {"error": t(known) if known else str(error), "errorType": type(error).__name__}
+        else:  # the request may still be running; its late answer is ignored
+            done = {"error": t("The official site search took too long and was stopped. Please press the button again."),
+                    "errorType": "TimeoutError"}
+        done["requestId"] = log_official_search(program, english, job["started"], done)
+        st.session_state[state_key] = done
+        del st.session_state[job_key]
+        st.rerun()
+    left, right = st.columns([4, 1])
+    left.info(f"⏳ {t('Searching official university admission requirements...')} ({elapsed:.0f}s)")
+    if right.button(t("Cancel"), key="official_cancel_" + uid):
+        future.cancel()  # stops it if it has not started; a running request finishes and is ignored
+        log_official_search(program, english, job["started"], {}, outcome="cancelled")
+        del st.session_state[job_key]
+        st.rerun()
+
+
+def show_official_search(program: dict) -> None:
+    """Button on each card: Gemini researches the official site and writes a report (demo flow).
+
+    Every link in the report and every citation is checked: it must open (HTTP 200) on the
+    university's official domain. Links that fail are removed, never shown as "not found".
+    The search runs in the background with a Cancel button and a time limit.
+    """
+    import hashlib
+    import time
+
+    uid = hashlib.sha256(str(program.get("programId", program)).encode()).hexdigest()[:16]
+    state_key, job_key = "official_search_" + uid, "official_job_" + uid
+    english = st.session_state.get("ui_language") != "ko"
+
+    if st.session_state.get(job_key):
+        official_search_progress(program, uid, english)
+        return
+
+    if st.button("🔎 " + t("Search official admission requirements"), key="official_btn_" + uid,
+                 help=t("Takes up to 2 minutes. You can cancel while it runs.")):
+        st.session_state.pop(state_key, None)
+        future = search_pool().submit(research_official_site, program, english,
+                                      t("Official university website is not known for this result."))
+        st.session_state[job_key] = {"future": future, "started": time.perf_counter()}
+        st.rerun()
 
     result = st.session_state.get(state_key)
     if not result:
