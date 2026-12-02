@@ -115,9 +115,19 @@ def trace_user() -> str | None:
 
 
 def show_request_id(request_id: str | None) -> None:
-    """Small line under a result so a request can be found in logs/trace.jsonl."""
-    if request_id:
-        st.caption(f"{t('Request id')}: `{request_id}`")
+    """Small line under a result so a request can be found in logs/trace.jsonl,
+    with a way for the user to report that this result looks wrong (kept as a trace record)."""
+    if not request_id:
+        return
+    st.caption(f"{t('Request id')}: `{request_id}`")
+    with st.expander("🚩 " + t("Report a problem with this result")):
+        note = st.text_area(t("What looks wrong?"), key=f"report_text_{request_id}", max_chars=500)
+        if st.button(t("Send report"), key=f"report_btn_{request_id}"):
+            import time as _time
+
+            trace.log_request("report", started=_time.perf_counter(), user=trace_user(),
+                              input={"about": request_id, "text": note.strip()}, outcome="user_report")
+            st.success(t("Thank you. The report was saved with this request id."))
 
 
 def card_key(prefix: str, value) -> str:

@@ -75,3 +75,27 @@ def test_writing_never_breaks_the_request(tmp_path):
 
 def test_parse_prompt_has_a_version():
     assert trace.parse_prompt_version().startswith("parse_query v")
+
+
+def test_records_also_go_to_postgres_when_configured(monkeypatch, tmp_path):
+    """Deployed servers lose their disk, so with a Postgres DATABASE_URL each record is also stored there."""
+    stored = []
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user@host/db")
+    monkeypatch.setattr(trace, "_db_insert", lambda record, url: stored.append((record["request_id"], url)))
+    monkeypatch.setattr(trace, "TRACE_FILE", tmp_path / "trace.jsonl")
+
+    with trace.traced("chat", input={"text": "hi"}) as record:
+        record["outcome"] = "needs_input"
+    for _ in range(50):
+        if stored:
+            break
+        time.sleep(0.02)
+
+    assert stored and stored[0][1].startswith("postgresql://")
+    assert (tmp_path / "trace.jsonl").exists()
+
+
+def test_sqlite_or_missing_database_url_writes_only_the_file(monkeypatch):
+    monkeypatch.delenv("TRACE_DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "")
+    assert trace._database_url() == ""

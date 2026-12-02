@@ -110,12 +110,15 @@
 | `recommend` | 결과 탭 (`frontend/app.py` `show_results`) | 제출 조건, 결과 5곳의 programId·등급·출처, 부족 여부, 웹 검색 실패 |
 | `requirements` | 카드의 공식 요건 조사 버튼 | 과정, 남은 사실 수, 사용한 공식 페이지, 403·무응답 페이지 |
 | `professors` | 카드의 지도교수 찾기 버튼 | 과정, 찾은 교수 이름, 교수진 페이지, 확인한 페이지별 결과 |
+| `report` | 결과 아래 "문제 신고" | 신고한 요청 id, 사용자가 적은 내용 |
 
 모든 줄에 `request_id`, `ts`, `user`(가명), `commit`, `model`, `prompt_version`, `latency_ms`, `error`가 들어간다. 채팅은 화면이 만든 `request_id`를 `X-Request-Id` 헤더로 보내 서버 기록과 같은 id를 쓰고, 화면에도 "요청 id"로 보여 준다.
 
 기록 범위: 사용자는 `u_` + 해시 가명으로만 남기고 이메일 주소는 남기지 않는다. 입력 속 이메일·전화번호·키 형태 문자열은 저장 전에 가린다. API 키, 토큰, 요청 헤더, 오류 메시지 본문은 남기지 않는다(오류는 종류만). 기록 쓰기가 실패해도 요청은 그대로 처리한다.
 
-배포 환경의 `logs/`는 재시작하면 지워진다. 평가 케이스로 쓸 실사용 기록은 로컬 실행(`./scripts/run_local.sh`)의 `logs/trace.jsonl`을 커밋해 남긴다.
+배포 환경(Render, Streamlit Cloud)의 디스크는 재시작하면 지워진다. 그래서 `DATABASE_URL`(Neon Postgres)이 설정된 곳에서는 같은 기록을 `request_traces` 테이블에도 넣는다(응답이 느려지지 않게 별도 스레드, 실패해도 요청은 그대로). 다른 사용자가 배포된 앱을 쓴 기록은 이 테이블에 모이고, `python scripts/export_traces.py`가 `logs/trace.jsonl`로 옮긴다(이미 있는 줄은 건너뜀). `--failures`를 붙이면 오류·결과 없음·사용자 신고 요청을 따로 보여 준다.
+
+사용자는 결과마다 **"이 결과의 문제 신고"**로 무엇이 이상한지 적을 수 있다. 신고는 `kind: report`, `outcome: user_report`, `input.about`(신고한 요청 id)로 같은 추적 기록에 남는다.
 
 ### 8.2 도구 로그와 평가
 

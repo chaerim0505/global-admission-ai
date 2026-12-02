@@ -287,6 +287,15 @@ tail -n 3 logs/trace.jsonl                   # 방금 요청의 기록
 grep '"q-1a2b3c4d"' logs/trace.jsonl         # 화면에 나온 요청 id로 찾기
 ```
 
+배포된 앱을 다른 사람이 쓴 기록과 "문제 신고"는 Neon의 `request_traces` 테이블에 모입니다. 내 컴퓨터로 가져와 커밋합니다.
+
+```bash
+python scripts/export_traces.py --failures   # 새 기록을 logs/trace.jsonl에 추가하고, 실패로 보이는 요청 목록 출력
+git add logs/trace.jsonl && git commit -m "Trace: deployed usage"
+```
+
+배포 환경 설정: Render에는 이미 `DATABASE_URL`이 있습니다. Streamlit Cloud의 Secrets에도 같은 `DATABASE_URL`을 넣어야 화면(결과 탭, 요건 조사, 지도교수 찾기, 신고) 기록이 저장됩니다.
+
 남기는 항목과 개인정보 처리 기준은 [ARCHITECTURE.md 8.1절](docs/ARCHITECTURE.md), 실패한 요청을 평가 케이스로 옮기는 절차는 [EVAL_DESIGN.md 9절](evals/EVAL_DESIGN.md)에 있습니다. 배포 서버의 기록은 재시작하면 지워지므로 실사용 기록은 로컬 실행에서 쌓아 커밋합니다.
 
 ### 7.7 배포
@@ -294,7 +303,7 @@ grep '"q-1a2b3c4d"' logs/trace.jsonl         # 화면에 나온 요청 id로 찾
 | 대상 | 플랫폼 | 필요한 환경 변수 |
 | --- | --- | --- |
 | 백엔드 | Render | `GEMINI_API_KEY`, `GEMINI_MODEL`, `AUTH_SECRET_KEY`, `PYTHON_VERSION=3.12.7`, `DATABASE_URL`(Neon) |
-| 화면 | Streamlit Community Cloud | Secrets: `API_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` |
+| 화면 | Streamlit Community Cloud | Secrets: `API_BASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `DATABASE_URL`(추적 기록) |
 
 ### 7.8 문서
 

@@ -29,7 +29,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 
 ROOT = Path(__file__).resolve().parents[2]
 TRACE_FILE = Path(os.getenv("TRACE_FILE") or ROOT / "logs" / "trace.jsonl")
@@ -97,8 +97,48 @@ def new_request_id() -> str:
     return "q-" + uuid.uuid4().hex[:8]
 
 
+# Deployed servers (Render, Streamlit Cloud) lose their disk on restart, so when a Postgres
+# DATABASE_URL is set every record is also kept in the request_traces table. Other people's
+# use of the deployed app is collected there; scripts/export_traces.py copies it into
+# logs/trace.jsonl for the repository.
+TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS request_traces (
+    request_id TEXT NOT NULL,
+    ts TIMESTAMPTZ NOT NULL,
+    kind TEXT,
+    outcome TEXT,
+    error TEXT,
+    record JSONB NOT NULL
+)"""
+
+
+def _database_url() -> str:
+    url = (os.getenv("TRACE_DATABASE_URL") or os.getenv("DATABASE_URL") or "").strip()
+    return url if url.startswith(("postgres://", "postgresql://")) else ""
+
+
+def _db_insert(record: dict, url: str) -> None:
+    import psycopg
+
+    with psycopg.connect(url, connect_timeout=5) as connection:
+        connection.execute(TABLE_SQL)
+        connection.execute(
+            "INSERT INTO request_traces (request_id, ts, kind, outcome, error, record) "
+            "VALUES (%s, %s, %s, %s, %s, %s::jsonb)",
+            (record.get("request_id"), record.get("ts"), record.get("kind"), str(record.get("outcome") or ""),
+             record.get("error"), json.dumps(record, ensure_ascii=False, default=str)),
+        )
+
+
+def _db_write(record: dict, url: str) -> None:
+    try:
+        _db_insert(record, url)
+    except Exception as error:  # the request must not fail because the trace store is down
+        print(f"[trace] database write failed: {type(error).__name__}", flush=True)
+
+
 def write(record: dict, path: Path | None = None) -> None:
-    """Append one record. Never raises."""
+    """Append one record to the file, and to Postgres when configured. Never raises."""
     try:
         target = Path(path or TRACE_FILE)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -107,6 +147,10 @@ def write(record: dict, path: Path | None = None) -> None:
             file.write(line + "\n")
     except Exception:
         pass
+    url = _database_url() if path is None else ""
+    if url:
+        # in the background so a slow database never slows the answer
+        Thread(target=_db_write, args=(record, url), daemon=True).start()
 
 
 @contextmanager

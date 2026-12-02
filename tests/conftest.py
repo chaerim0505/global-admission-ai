@@ -76,3 +76,13 @@ def context() -> RequestContext:
         tuitionCurrency="KRW",
         tuitionPeriod="semester",
     )
+
+
+@pytest.fixture(autouse=True)
+def _keep_traces_out_of_the_repo(monkeypatch, tmp_path):
+    """Tests never write to logs/trace.jsonl or to the deployed trace database."""
+    from admission import trace
+
+    monkeypatch.setattr(trace, "TRACE_FILE", tmp_path / "trace.jsonl")
+    monkeypatch.delenv("TRACE_DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
