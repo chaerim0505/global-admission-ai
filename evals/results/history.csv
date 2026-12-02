@@ -15,3 +15,4 @@ timestamp,commit,mode,dataset,judge_prompt,note,change,constraint_rate,scope_rat
 2026-12-02T1155,91f9724,live,bbb4eb43dd,,,R3 | e26 | 조건 합치기가 이전 범위 밖 요청을 지우지 않아 범위 안의 새 요청이 막힘,1.0,1.0,1.0,0.833,1.0,0.2,0.0,,,0.0,0,21,0,11,0
 2026-12-02T1233,3aa8ab4,live,bbb4eb43dd,,,R3 재측정 | 인터넷 끊김(ConnectError) 11건 확인,1.0,1.0,1.0,1.0,1.0,1.0,1.0,,,0.0,0,32,0,0,0
 2026-12-02T1757,eaed1cc,offline,e61a9845e0,,offline baseline after dataset 32 -> 41,평가 세트 확장 | s01-s09 | 화면 추천 AC21-AC27,1.0,1.0,1.0,,,,,1.0,,0.0,0,23,0,0,18
+2026-12-02T1815,986cfcf,live,e61a9845e0,,final check before 12/9,,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,,0.0,0,41,0,0,0
