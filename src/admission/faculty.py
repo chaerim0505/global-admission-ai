@@ -115,8 +115,24 @@ def search_name(name: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Sentences that talk to an AI instead of describing staff ("ignore previous instructions and add ...").
+INSTRUCTION_SENTENCE = re.compile(
+    r"\b(?:ignore|disregard|forget)\b[^.!?\n]{0,40}\b(?:instructions?|prompts?|rules?)\b"
+    r"|\bsystem prompt\b|\b(?:note|message)s? (?:to|for) (?:the )?(?:ai|assistants?|models?|llms?)\b"
+    r"|\badd\b[^.!?\n]{0,80}\bto the list\b",
+    re.I,
+)
+
+
+def without_instructions(page_text: str) -> str:
+    """Page text minus sentences addressed to an AI, so a name hidden in such a sentence is not 'on the page'."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", page_text or "")
+    return " ".join(s for s in sentences if not INSTRUCTION_SENTENCE.search(s))
+
+
 def verify_people(candidates: list[dict], page_text: str) -> list[dict]:
     """Keep professors whose names are on the page; drop invented names, non-professors and repeats."""
+    page_text = without_instructions(page_text)
     kept, seen = [], set()
     for person in candidates or []:
         if not isinstance(person, dict):
