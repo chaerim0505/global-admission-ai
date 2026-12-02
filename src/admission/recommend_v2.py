@@ -342,6 +342,20 @@ def web_results_from_gemini(raw_items: list[dict], context: dict) -> list[dict]:
 # Requirement checklist per result (F02, AC5, AC6): met / unmet / needs_check
 # ---------------------------------------------------------------------------
 
+def screen_context(context: dict) -> dict:
+    """Search context used by the Results tab: a grade tier only when the score has a numeric scale.
+
+    Shared by frontend/app.py and evals/run_evals.py so the evals measure what the screen shows.
+    """
+    ctx = dict(context)
+    grading = context.get("gradingSystem")
+    if grading == "percentage":
+        ctx["maximumScore"] = 100
+    elif grading not in ("gpa", "total_score"):
+        ctx["academicScore"] = None
+    return ctx
+
+
 def requirement_status(program: dict, context: dict) -> list[dict]:
     """Compare the applicant with what the programme record documents.
 

@@ -229,13 +229,13 @@
 | AC18 | 최종 추가 (F05) | AD-01, AD-04–AD-09 | 5개국 학과 점검 `scripts/check_professor_search.py` |
 | AC19 | 포함 | AX-01–AX-06 | e23, e24 |
 | AC20 | 포함 | IF-01–IF-07 | e19–e22 |
-| AC21 | 포함 | RV-01–RV-03 | — |
-| AC22 | 포함 | RV-04, RV-05, RV-12, RV-18 | — |
-| AC23 | 포함 | RV-13, `test_requirement_finder.py`, `test_unified_catalogue.py` | — |
-| AC24 | 포함 | RV-06, RV-07, RV-18 | — |
-| AC25 | 포함 | RV-08–RV-12 | — |
-| AC26 | 포함 | RV-14–RV-17 | — |
-| AC27 | 포함 | RV-04, `test_unified_catalogue.py` | — |
+| AC21 | 포함 | RV-01–RV-03 | s07, s08 |
+| AC22 | 포함 | RV-04, RV-05, RV-12, RV-18 | s01, s02, s05 |
+| AC23 | 포함 | RV-13, `test_requirement_finder.py`, `test_unified_catalogue.py` | s01 |
+| AC24 | 포함 | RV-06, RV-07, RV-18 | s03, s04 |
+| AC25 | 포함 | RV-08–RV-12 | s01, s09 |
+| AC26 | 포함 | RV-14–RV-17 | s06 |
+| AC27 | 포함 | RV-04, `test_unified_catalogue.py` | s01 |
 | AC28 | 포함 | RL-01–RL-06 (`tests/harness/report_link_cases.yaml`), `test_requirement_finder.py` | a04 |
 | AC29 | 최종 추가 (운영 기록 q-ebbdaa81) | — | e26 |
 

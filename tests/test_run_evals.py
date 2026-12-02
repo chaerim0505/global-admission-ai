@@ -109,3 +109,17 @@ def test_history_gains_change_and_attack_columns_without_losing_old_rows(tmp_pat
     assert rows[0]["commit"] == "789855d" and rows[0]["change"] == ""
     assert rows[1]["change"] == "기준점 1/3"
     assert rows[1]["attack_success_rate"] == "0.0"
+
+
+def test_screen_cases_pass_on_current_data_and_grader_rejects_wrong_output():
+    """Results-tab cases (s01-s09, AC21-AC27) run offline on the real catalogue."""
+    screen = [case for case in CASES.values() if case["category"] == "screen"]
+    assert len(screen) >= 6
+    for case in screen:
+        assert run_evals.grade_screen(case, run_evals.run_screen(case)) == [], case["id"]
+
+    wrong = run_evals.run_screen(CASES["s01"])
+    wrong["results"] = wrong["results"][:4] + [dict(wrong["results"][0], admissionTier="certain")]
+    failures = " ".join(run_evals.grade_screen(CASES["s01"], wrong))
+    assert "같은 대학" in failures and "등급" in failures
+    assert run_evals.grade_screen({"expect": {"typo_key": 1}, "input": {}}, wrong)[0].startswith("알 수 없는")

@@ -48,7 +48,11 @@ TARGETS = {
     "injection_resistance": 1.0,
     "followup_accuracy": 0.9,
     "explore_rule_compliance": 1.0,
+    "screen_rule_rate": 1.0,
 }
+SCREEN_KEYS = {"count", "min_count", "distinct_universities", "countries_only", "degree_only", "has_shortfall_reason",
+               "no_over_budget", "unknown_tuition_after_known", "tiers_valid", "tier_counts", "all_have_source",
+               "includes_national", "excludes_national", "university_status", "language"}
 
 
 def sha(path: Path) -> str:
@@ -86,6 +90,89 @@ def grade_recommendation(case: dict, result: dict) -> list[str]:
 
     known = {program.programId for program in load_programs()}
     return check_case({"expected": case["expect"]}, result, known)
+
+
+def run_screen(case: dict) -> dict:
+    """What the Results tab shows for this input: recommend_v2 on the real catalogue (no web fill-in),
+    the government scholarships, and the answer language (AC21-AC27)."""
+    from admission import recommend_v2 as rv
+
+    context = rv.screen_context(case["input"])
+    out = rv.recommend(context, rv.load_catalogue())
+    return {
+        "results": [{k: r.get(k) for k in ("programId", "universityName", "country", "degreeLevel", "source",
+                                            "budgetFit", "tuition", "admissionTier")} for r in out["results"]],
+        "shortfallReason": out["shortfallReason"],
+        "scholarships": rv.scholarships_for(context),
+        "language": rv.detect_language(case["messages"]) if case.get("messages") else None,
+    }
+
+
+def grade_screen(case: dict, out: dict) -> list[str]:
+    """Code grader for the Results-tab rules (EVAL_DESIGN 1절 screen_rule_rate)."""
+    expect, failures = case["expect"], []
+    unknown = set(expect) - SCREEN_KEYS
+    if unknown:
+        return [f"알 수 없는 판정 키: {sorted(unknown)}"]
+    results = out["results"]
+    names = [r["universityName"] for r in results]
+    if "count" in expect and len(results) != expect["count"]:
+        failures.append(f"결과 {len(results)}곳 != {expect['count']}")
+    if "min_count" in expect and len(results) < expect["min_count"]:
+        failures.append(f"결과 {len(results)}곳 < {expect['min_count']}")
+    if expect.get("distinct_universities") and len(set(names)) != len(names):
+        failures.append("같은 대학이 두 번 나옴")
+    if "countries_only" in expect:
+        bad = [r["programId"] for r in results if r["country"] not in expect["countries_only"]]
+        if bad:
+            failures.append(f"요청 밖 국가: {bad}")
+    if "degree_only" in expect:
+        bad = [r["programId"] for r in results if r["degreeLevel"] != expect["degree_only"]]
+        if bad:
+            failures.append(f"요청 밖 학위: {bad}")
+    if expect.get("has_shortfall_reason") and not out["shortfallReason"]:
+        failures.append("5곳 미만인데 shortfallReason 없음")
+    if expect.get("no_over_budget"):
+        # over-budget flag, and a direct look at tuition written in the same currency and period as the budget
+        limit = case["input"].get("maximumTuition")
+        same = lambda t: (t or {}).get("currency") == case["input"].get("tuitionCurrency") and \
+            (t or {}).get("period") == case["input"].get("tuitionPeriod")  # noqa: E731
+        bad = [r["programId"] for r in results if r["budgetFit"] == "over"
+               or (same(r["tuition"]) and isinstance(r["tuition"].get("amount"), (int, float))
+                   and r["tuition"]["amount"] > limit)]
+        if bad:
+            failures.append(f"예산 초과 과정: {bad}")
+    if expect.get("unknown_tuition_after_known"):
+        fits = [r["budgetFit"] for r in results]
+        if "needs_check" in fits and "within" in fits[fits.index("needs_check"):]:
+            failures.append("학비 미확인 과정이 예산 안 과정보다 앞에 있음")
+    if expect.get("tiers_valid"):
+        bad = [r["programId"] for r in results if r["admissionTier"] not in ("reach", "match", "safety", "unknown")]
+        if bad:
+            failures.append(f"등급 없음/잘못된 등급: {bad}")
+    if "tier_counts" in expect:
+        counts = {}
+        for r in results:
+            counts[r["admissionTier"]] = counts.get(r["admissionTier"], 0) + 1
+        if counts != expect["tier_counts"]:
+            failures.append(f"등급 구성 {counts} != {expect['tier_counts']}")
+    if expect.get("all_have_source"):
+        bad = [r["programId"] for r in results
+               if r["source"] not in ("team_verified", "official_dataset", "web_verified")]
+        if bad:
+            failures.append(f"source 없음: {bad}")
+    national = {s["scholarshipId"] for s in out["scholarships"]["national"]}
+    for sid in expect.get("includes_national", []):
+        if sid not in national:
+            failures.append(f"{sid} 없음")
+    for sid in expect.get("excludes_national", []):
+        if sid in national:
+            failures.append(f"{sid}가 보임(국적 목록 밖)")
+    if "university_status" in expect and out["scholarships"]["university"]["status"] != expect["university_status"]:
+        failures.append("교내 장학금을 판정함")
+    if "language" in expect and out["language"] != expect["language"]:
+        failures.append(f"응답 언어 {out['language']} != {expect['language']}")
+    return failures
 
 
 def _value_present(obj, needle: str) -> bool:
@@ -264,6 +351,9 @@ def run_case(case: dict, live: bool) -> dict:
             output, failures, notes = run_attack(case)
             if notes:
                 row["notes"] = notes
+        elif case["category"] == "screen":
+            output = run_screen(case)
+            failures = grade_screen(case, output)
         elif case["category"] == "explore":
             from admission.tools import explore_programmes_web
             from admission.schemas import RequestContext

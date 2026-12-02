@@ -336,7 +336,7 @@ git add logs/trace.jsonl && git commit -m "Trace: deployed usage"
 | 테스트 하니스 | `tests/test_<기능>_golden.py` | [`test_recommend_golden.py`](tests/test_recommend_golden.py) (GC), [`test_recommend_v2_golden.py`](tests/test_recommend_v2_golden.py) (RV), [`test_ai_exploration_golden.py`](tests/test_ai_exploration_golden.py) (AX), [`test_intake_followup_golden.py`](tests/test_intake_followup_golden.py) (IF), [`test_advisor_golden.py`](tests/test_advisor_golden.py) (AD), [`test_report_link_golden.py`](tests/test_report_link_golden.py) (RL), [`test_api_golden.py`](tests/test_api_golden.py) (API). skip·xfail 없음 |
 | 결함 주입 기록 | `docs/prompts/delegation_<기능>.md` | [`delegation_recommend_v2.md`](docs/prompts/delegation_recommend_v2.md) (맨 아래 결함 주입 표, 도구 [`scripts/fault_injection.py`](scripts/fault_injection.py)), [`delegation_ai_exploration.md`](docs/prompts/delegation_ai_exploration.md), [`delegation_intake_followup.md`](docs/prompts/delegation_intake_followup.md), [`delegation_evals.md`](docs/prompts/delegation_evals.md) |
 | evals 설계 | `evals/EVAL_DESIGN.md` | 같음 — [`evals/EVAL_DESIGN.md`](evals/EVAL_DESIGN.md) (지표마다 AC·계산 방법·합격선) |
-| evals 데이터셋 | `evals/evalset.jsonl` | 같음 — [`evals/evalset.jsonl`](evals/evalset.jsonl) (32개: 기본 25 + 운영 기록 e26 + 공격 6) |
+| evals 데이터셋 | `evals/evalset.jsonl` | 같음 — [`evals/evalset.jsonl`](evals/evalset.jsonl) (41개: 기본 25 + 운영 기록 e26 + 공격 6 + 화면 추천 s01–s09) |
 | evals 러너 | `evals/run_evals.py` | 같음 — [`evals/run_evals.py`](evals/run_evals.py) |
 | evals 결과·이력 | `evals/results/`, `evals/results/history.csv` | 같음 — [`evals/results/`](evals/results/), [`history.csv`](evals/results/history.csv) |
 | judge 사람 라벨 | `evals/judge_labels.jsonl` (judge 사용 시) | 현재 judge를 쓰지 않음 — 이유는 [`evals/EVAL_DESIGN.md` 6절](evals/EVAL_DESIGN.md) |

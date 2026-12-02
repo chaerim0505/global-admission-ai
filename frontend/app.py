@@ -49,6 +49,7 @@ from admission.recommend_v2 import (  # noqa: E402
     official_domains,
     recommend as recommend_v2,
     scholarships_for,
+    screen_context,
     web_results_from_gemini,
 )
 
@@ -1398,14 +1399,8 @@ def show_official_search(program: dict) -> None:
 
 
 def v2_context(context: dict) -> dict:
-    """Search context for recommend_v2: a grade tier only when the score has a numeric scale."""
-    ctx = dict(context)
-    grading = context.get("gradingSystem")
-    if grading == "percentage":
-        ctx["maximumScore"] = 100
-    elif grading not in ("gpa", "total_score"):
-        ctx["academicScore"] = None
-    return ctx
+    """Search context for recommend_v2 (same rule as the evals: recommend_v2.screen_context)."""
+    return screen_context(context)
 
 
 def page_link(url: str | None) -> str:
