@@ -837,7 +837,9 @@ def send_message() -> None:
                 elif isinstance(item, str):
                     questions.append(item)
 
-            questions = notices + questions
+            # AC29: say why the request stopped when it is outside the service scope
+            scope_notices = [n for n in result.get("scopeNotices") or [] if n]
+            questions = notices + scope_notices + questions
             if questions:
                 assistant_text = "\n".join(questions)
             else:
