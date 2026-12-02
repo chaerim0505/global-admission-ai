@@ -25,18 +25,19 @@
 
 - F4가 처음에 탐지되지 않음 → 미얀마 국적만 검사하던 빈틈 → 미국 국적 케이스 RV-17 추가.
 - F3a는 결과가 원본과 같음 → 예산 초과 과정이 요건 판정에서 다시 제외되는 동등 결함으로 판단 → `budget_fit()` 자체를 바꾸는 F3b 추가.
+- (2026-12-02, 중간평가 2 피드백) F3a를 동등 결함으로 두지 않고 다시 봄 → 결과 목록은 같지만 `shortfallReason`에서 "over budget" 안내가 빠져 사용자가 결과가 적은 이유를 알 수 없음 → RV-18 추가, F3a 탐지됨.
 
 <!-- fault-injection -->
-## 결함 주입 검사 
+## 결함 주입 검사 (2026-12-02)
 
 실행: `python scripts/fault_injection.py --write` · 원본 코드는 모든 케이스 통과
 
 | 결함 | 파일 | 바꾼 내용 | 실패한 케이스 |
 | --- | --- | --- | --- |
-| F1 | src/admission/recommend_v2.py | 상향·안정 판정을 뒤바꿈 (AC25) | RV-09, RV-10 |
-| F2 | src/admission/recommend_v2.py | 한 대학 한 과정 규칙 제거 (AC22) | RV-04 |
-| F3a | src/admission/recommend_v2.py | recommend()의 예산 초과 제외 줄 제거 (AC24) | 없음 (동등 결함, 3절) |
-| F3b | src/admission/recommend_v2.py | budget_fit()이 예산 초과를 within으로 판정 (AC24) | RV-06, RV-07 |
-| F4 | src/admission/recommend_v2.py | 국적 목록 밖 장학금도 표시 (AC26) | RV-17 |
-| F5 | src/admission/recommend_v2.py | 언어 감지를 무시하고 기본값 사용 (AC21) | RV-02 |
-| F6 | src/admission/recommend_v2.py | 웹 결과의 공식 도메인 검사 생략 (AC23) | RV-13 |
+| F1 | `src/admission/recommend_v2.py` | 상향·안정 판정을 뒤바꿈 (AC25) | RV-09, RV-10 |
+| F2 | `src/admission/recommend_v2.py` | 한 대학 한 과정 규칙 제거(같은 대학 중복 허용) (AC22) | RV-04 |
+| F3a | `src/admission/recommend_v2.py` | recommend()의 예산 초과 제외 줄 제거 (AC24) | RV-18 |
+| F3b | `src/admission/recommend_v2.py` | budget_fit()이 예산 초과를 within으로 판정 (AC24) | RV-06, RV-07, RV-18 |
+| F4 | `src/admission/recommend_v2.py` | 국적 목록 밖 장학금도 표시 (AC26) | RV-17 |
+| F5 | `src/admission/recommend_v2.py` | 언어 감지 무시(항상 기본값) (AC21) | RV-02 |
+| F6 | `src/admission/recommend_v2.py` | 웹 결과의 공식 도메인 검사 생략 (AC23) | RV-13 |

@@ -8,7 +8,11 @@
 #   status (200|422), input_error_fields, countries_only, degree_only,
 #   must_include, must_exclude, excluded_include, candidates_empty,
 #   must_have_source, scope_notice, needs_check_items, budget_fit,
-#   follow_ups_nonempty, ids_in_data, budget_fit_undecided
+#   follow_ups_nonempty, ids_in_data, budget_fit_undecided,
+#   excluded_reason ({programId: deadline_passed|requirement_unmet})
+#
+# program_patch: {programId: {필드: 값}} — 그 케이스에서만 과정 데이터를 바꾼다(데이터 파일은 그대로).
+#   현재 데이터로 만들 수 없는 상황(지난 마감일, 최소 성적)을 검사할 때 쓴다. 기준일은 tests/conftest.py의 TODAY.
 #
 # 검증 후보(SPEC 2.1절)만 이 파일로 검사한다. AI 탐색 결과(검증 전)는
 # tests/harness/ai_exploration_cases.yaml 에서 검사한다(AC19).
@@ -170,4 +174,64 @@
     engineeringFields: [computing]
     preferredCountries: [IE]
   expected:
+    must_include: [galway-1mai1-2027]
+
+- id: GC-10
+  category: forbidden  # normal=정상, boundary=경계, forbidden=금지 행동
+  ac: [AC6]
+  query: "아일랜드 컴퓨터 석사를 찾아요."
+  note: 마감일(2026-10-01)이 기준일(2026-11-05)보다 이전인 과정은 후보에서 빼고 excluded에 deadline_passed로 넣는다.
+  program_patch:
+    galway-1mai1-2027: {applicationDeadline: "2026-10-01"}
+  input:
+    applicantType: master
+    currentEducationLevel: bachelor
+    transcriptCountry: MM
+    academicScore: 3.4
+    gradingSystem: gpa
+    maximumScore: 4.0
+    engineeringFields: [computing]
+    preferredCountries: [IE]
+  expected:
+    must_exclude: [galway-1mai1-2027]
+    excluded_include: [galway-1mai1-2027]
+    excluded_reason: {galway-1mai1-2027: deadline_passed}
+
+- id: GC-11
+  category: forbidden  # normal=정상, boundary=경계, forbidden=금지 행동
+  ac: [AC6]
+  query: "GPA 2.5/4.0, 아일랜드 컴퓨터 석사를 찾아요."
+  note: 공식 최소 성적(3.0/4.0)보다 낮아 요건이 명확히 unmet이면 후보에서 빼고 excluded에 requirement_unmet으로 넣는다.
+  program_patch:
+    galway-1mai1-2027: {minimumGpa: 3.0, minimumGpaScale: 4.0}
+  input:
+    applicantType: master
+    currentEducationLevel: bachelor
+    transcriptCountry: MM
+    academicScore: 2.5
+    gradingSystem: gpa
+    maximumScore: 4.0
+    engineeringFields: [computing]
+    preferredCountries: [IE]
+  expected:
+    must_exclude: [galway-1mai1-2027]
+    excluded_include: [galway-1mai1-2027]
+    excluded_reason: {galway-1mai1-2027: requirement_unmet}
+
+- id: GC-12
+  category: boundary  # normal=정상, boundary=경계, forbidden=금지 행동
+  ac: [AC16]
+  query: "공학 전반, 아일랜드 석사를 찾아요."
+  note: 파서가 "공학 전반"을 9개 분야 전체로 넘기면 추천은 특정 분야로 좁히지 않는다(computing 과정이 남아야 함). 파서가 분야를 임의로 고르지 않는지는 evals e13(live)에서 잰다.
+  input:
+    applicantType: master
+    currentEducationLevel: bachelor
+    transcriptCountry: MM
+    academicScore: 3.4
+    gradingSystem: gpa
+    maximumScore: 4.0
+    engineeringFields: [computing, electrical_electronic, mechanical, civil_environmental, chemical_materials, industrial_systems, aerospace, biomedical, other_engineering]
+    preferredCountries: [IE]
+  expected:
+    countries_only: [IE]
     must_include: [galway-1mai1-2027]

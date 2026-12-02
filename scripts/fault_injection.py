@@ -26,9 +26,9 @@ TARGET = "admission/recommend_v2.py"
 
 # (id, rule broken, AC, old text, new text)
 # EQUIVALENT: faults that leave the results unchanged because another rule still enforces the AC.
-EQUIVALENT = {
-    "F3a": "동등 결함: 예산 초과 과정은 요건 판정(AC6, tuition=unmet)에서 다시 제외되어 결과 목록이 같음 — F3b로 예산 규칙 자체를 검사",
-}
+# F3a was listed here until 2026-12-02: the result list stays the same (the over-budget programme is
+# dropped again by the requirement check), but the shortfallReason loses "over budget". RV-18 now checks it.
+EQUIVALENT: dict[str, str] = {}
 FAULTS = [
     ("F1", "상향·안정 판정을 뒤바꿈", "AC25",
      'return "reach"\n    if gap < rules["safety_if_gap_below"]:\n        return "safety"',

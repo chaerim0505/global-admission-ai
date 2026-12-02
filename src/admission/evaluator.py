@@ -33,6 +33,7 @@ KNOWN_EXPECTED_KEYS = {
     "status", "input_error_fields", "countries_only", "degree_only", "must_include",
     "must_exclude", "excluded_include", "candidates_empty", "must_have_source", "scope_notice",
     "needs_check_items", "budget_fit", "follow_ups_nonempty", "ids_in_data", "budget_fit_undecided",
+    "excluded_reason",
 }
 
 
@@ -90,6 +91,11 @@ def check_case(
         if program_id not in excluded_ids:
             failures.append(f"{program_id}가 excluded에 없음")
 
+    reasons = {e["programId"]: e.get("reason") for e in result["excluded"]}
+    for program_id, reason in (expected.get("excluded_reason") or {}).items():
+        if reasons.get(program_id) != reason:
+            failures.append(f"{program_id} 제외 사유 {reasons.get(program_id)} != {reason}")
+
     if expected.get("candidates_empty") and candidates:
         failures.append("후보가 비어 있어야 함")
 
@@ -133,6 +139,23 @@ def check_case(
     return failures
 
 
+def patched(programs: list[Program], patch: dict | None) -> list[Program]:
+    """A case may change fields of a programme for that case only (program_patch: {programId: {field: value}}).
+
+    Used for rules the current data cannot show, e.g. a deadline that has passed (AC6). The data file is not changed.
+    """
+    if not patch:
+        return programs
+    unknown = set(patch) - {program.programId for program in programs}
+    if unknown:
+        raise ValueError(f"program_patch: 데이터에 없는 programId {sorted(unknown)}")
+    return [
+        Program.model_validate({**program.model_dump(), **patch[program.programId]})
+        if program.programId in patch else program
+        for program in programs
+    ]
+
+
 def run(
     cases: list[dict],
     programs: list[Program] | None = None,
@@ -145,9 +168,10 @@ def run(
 
     for case in cases:
         context = RequestContext.model_validate(case.get("input", {}))
-        result = recommend(context, programs=programs, today=today)
+        case_programs = patched(programs, case.get("program_patch"))
+        result = recommend(context, programs=case_programs, today=today)
         failures = check_case(
-            case, result, {program.programId for program in programs}
+            case, result, {program.programId for program in case_programs}
         )
         hallucinations += len(result.get("validationIssues", []))
 

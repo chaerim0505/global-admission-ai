@@ -503,8 +503,12 @@ def fetch_page_text(url: str) -> tuple[int | None, str]:
 
 
 def _number_on_page(number: float, text: str) -> bool:
-    forms = {f"{number:g}", f"{number:,.0f}", f"{number:.0f}", f"{number:.1f}", f"{number:.2f}"}
-    return any(re.search(rf"(?<![\d.,]){re.escape(f)}(?![\d])", text) for f in forms)
+    """Is this number written on the page? 6.5 must not match a page that says 6.0 or 6,000 (AC28, RL-03)."""
+    number = float(number)
+    forms = {f"{number:g}", f"{number:.1f}", f"{number:.2f}", f"{number:,.2f}"}
+    if number.is_integer():  # 18500 may be written 18,500 or 18500; a fraction is never rounded to match
+        forms |= {f"{number:,.0f}", f"{number:.0f}"}
+    return any(re.search(rf"(?<![\d.,]){re.escape(f)}(?![\d]|[.,]\d)", text) for f in forms)
 
 
 def _words_on_page(value: str, text: str, share: float = 0.6) -> bool:

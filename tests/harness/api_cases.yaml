@@ -1,0 +1,14 @@
+# 골든 케이스 — API 상태 확인 (SPEC.md 5절 GET /health, AC11).
+# 실행: pytest tests/test_api_golden.py   (FastAPI TestClient, 서버를 따로 띄우지 않음)
+# 배포 서버 확인: curl https://<Render 주소>/health  → 200 {"status":"ok"}
+#
+# expected에 쓸 수 있는 키: status, json
+
+cases:
+  - id: API-01
+    category: normal
+    ac: [AC11]
+    request: {method: GET, path: /health}
+    expected:
+      status: 200
+      json: {status: ok}

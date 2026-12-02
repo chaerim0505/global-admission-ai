@@ -143,4 +143,14 @@ cases:
     note: a closed country list is checked for every nationality, not only Myanmar (US national -> no GREAT, no Commonwealth)
     context: {preferredCountries: [GB], applicantType: master, nationality: US}
     expected: {includes_national: [gb_chevening_2027], excludes_national: [gb_great_2026, gb_commonwealth_shared_2027], university_status: check_official_page}
-
+  - id: RV-18
+    category: boundary  # normal=정상, boundary=경계, forbidden=금지 행동
+    ac: [AC24, AC22]
+    kind: recommend
+    note: >-
+      budget 8,500,000 KRW/year -> KR Uni H (9,000,000) is over budget, only KR Uni I left.
+      shortfallReason must say a programme was over budget, so the user knows why there is only one
+      (added after fault injection F3a was not caught by any case; 2026-12-02)
+    context: {preferredCountries: [KR], applicantType: bachelor, engineeringFields: [civil_environmental], maximumTuition: 8500000, tuitionCurrency: KRW, tuitionPeriod: year}
+    web_results: []
+    expected: {count: 1, absent_universities: [KR Uni H], has_shortfall_reason: true, shortfall_mentions: [over budget]}

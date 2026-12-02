@@ -25,6 +25,7 @@ KNOWN_EXPECTED_KEYS = {
     "language", "tier", "kept", "all_source", "includes_national", "excludes_national",
     "university_status", "count", "distinct_universities", "all_have_source", "has_shortfall_reason",
     "countries_only", "absent_universities", "unknown_tuition_after_known", "tier_counts",
+    "shortfall_mentions",
 }
 
 
@@ -59,6 +60,8 @@ def _run(case):
             assert all(r.get("source") for r in res)
         if exp.get("has_shortfall_reason"):
             assert out["shortfallReason"]
+        for words in exp.get("shortfall_mentions", []):
+            assert words in (out["shortfallReason"] or "")
         if "countries_only" in exp:
             assert {r["country"] for r in res} <= set(exp["countries_only"])
         for absent in exp.get("absent_universities", []):

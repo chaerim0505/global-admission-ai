@@ -235,6 +235,8 @@ pip install -r requirements.txt streamlit openpyxl
 
 ### 7.3 환경 변수 (`.env`, 저장소에 올리지 않음)
 
+`.env.example`을 복사해서 값을 채웁니다: `cp .env.example .env`
+
 ```bash
 GEMINI_API_KEY=발급받은_키
 GEMINI_MODEL=gemini-3.8-flash
@@ -275,7 +277,7 @@ python scripts/fault_injection.py --write
 | `run_evals.py --live --change "…"` | evals live (Gemini 포함) + 공격 케이스. 결과는 `evals/results/`, 회차는 `history.csv`의 `change` 열, 공격 성공률은 `attack_success_rate` 열 |
 | `fault_injection.py --write` | 결함 주입 검사 → `docs/prompts/delegation_recommend_v2.md` |
 
-핵심 테스트 시나리오(입력, 기대 결과, 관련 AC)는 [3절 표](#테스트용-핵심-시나리오-입력-예--기대-결과--ac), 강의 표준 구조와 다른 파일 위치는 [맨 위 표](#평가-항목별-파일-위치-중간평가-2)에 있습니다.
+핵심 테스트 시나리오(입력, 기대 결과, 관련 AC)는 [3절 표](#테스트용-핵심-시나리오-입력-예--기대-결과--ac), 강의 표준 구조와 다른 파일 위치는 [7.9절 표](#79-평가-항목별-파일-위치-중간평가-2)에 있습니다.
 
 ### 7.6 추적 기록 (운영 기록)
 
@@ -320,18 +322,17 @@ git add logs/trace.jsonl && git commit -m "Trace: deployed usage"
 | [`evals/EVAL_DESIGN.md`](evals/EVAL_DESIGN.md) | 품질 측정 설계, 결과 |
 | [`docs/presentations/`](docs/presentations/) | 발표 자료 |
 
-###7.8 평가 항목별 파일 위치 
-
+### 7.9 평가 항목별 파일 위치 (중간평가 2)
 
 | 평가 기준 | 안내의 예시 파일 | 저장소 |
 | --- | --- | --- |
 | 핵심 기능 구현 | `SPEC.md`에 MVP 포함 AC 표시 | [`docs/SPEC.md` 6.0절 "MVP 범위 표시"](docs/SPEC.md) — AC별 MVP 포함 여부와 검증 케이스 표. 구현: [`src/admission/recommend_v2.py`](src/admission/recommend_v2.py), [`src/admission/recommend.py`](src/admission/recommend.py), [`src/admission/requirement_finder.py`](src/admission/requirement_finder.py), [`frontend/app.py`](frontend/app.py) |
 | 실행 방법 문서 | README: 실행 환경, 설치·실행 명령, 핵심 시나리오(입력 예·기대 결과·AC) | 이 README의 [2절 실행 및 접속 방법](#2-실행-및-접속-방법), [7절 개발자 안내](#7-개발자-안내-실행-테스트-평가), [3절 「테스트용 핵심 시나리오」](#테스트용-핵심-시나리오-입력-예--기대-결과--ac) |
-| 골든 케이스 | `tests/harness/golden_cases.yaml` | 기능별로 5개 파일 — [`golden_cases.yaml`](tests/harness/golden_cases.yaml) (GC, 과정 검색·요건), [`recommend_v2_cases.yaml`](tests/harness/recommend_v2_cases.yaml) (RV, 5곳 추천·예산·등급·언어·장학금), [`ai_exploration_cases.yaml`](tests/harness/ai_exploration_cases.yaml) (AX, 웹 검색 결과), [`intake_followup_cases.yaml`](tests/harness/intake_followup_cases.yaml) (IF, 짧은 답변 해석), [`advisor_cases.yaml`](tests/harness/advisor_cases.yaml) (AD, 지도교수 찾기). 모든 케이스에 `ac`와 `category`(normal 정상 / boundary 경계 / forbidden 금지 행동) |
-| 테스트 하니스 | `tests/test_<기능>_golden.py` | [`test_recommend_golden.py`](tests/test_recommend_golden.py) (GC), [`test_recommend_v2_golden.py`](tests/test_recommend_v2_golden.py) (RV), [`test_ai_exploration_golden.py`](tests/test_ai_exploration_golden.py) (AX), [`test_intake_followup_golden.py`](tests/test_intake_followup_golden.py) (IF), [`test_advisor_golden.py`](tests/test_advisor_golden.py) (AD). skip·xfail 없음 |
+| 골든 케이스 | `tests/harness/golden_cases.yaml` | 기능별로 7개 파일 — [`golden_cases.yaml`](tests/harness/golden_cases.yaml) (GC, 과정 검색·요건), [`recommend_v2_cases.yaml`](tests/harness/recommend_v2_cases.yaml) (RV, 5곳 추천·예산·등급·언어·장학금), [`ai_exploration_cases.yaml`](tests/harness/ai_exploration_cases.yaml) (AX, 웹 검색 결과), [`intake_followup_cases.yaml`](tests/harness/intake_followup_cases.yaml) (IF, 짧은 답변 해석), [`advisor_cases.yaml`](tests/harness/advisor_cases.yaml) (AD, 지도교수 찾기), [`report_link_cases.yaml`](tests/harness/report_link_cases.yaml) (RL, 요건 요약의 링크·항목), [`api_cases.yaml`](tests/harness/api_cases.yaml) (API, `GET /health`). AC가 서버·화면 중 어느 경로에 적용되는지는 [ARCHITECTURE 1.1절](docs/ARCHITECTURE.md). 모든 케이스에 `ac`와 `category`(normal 정상 / boundary 경계 / forbidden 금지 행동) |
+| 테스트 하니스 | `tests/test_<기능>_golden.py` | [`test_recommend_golden.py`](tests/test_recommend_golden.py) (GC), [`test_recommend_v2_golden.py`](tests/test_recommend_v2_golden.py) (RV), [`test_ai_exploration_golden.py`](tests/test_ai_exploration_golden.py) (AX), [`test_intake_followup_golden.py`](tests/test_intake_followup_golden.py) (IF), [`test_advisor_golden.py`](tests/test_advisor_golden.py) (AD), [`test_report_link_golden.py`](tests/test_report_link_golden.py) (RL), [`test_api_golden.py`](tests/test_api_golden.py) (API). skip·xfail 없음 |
 | 결함 주입 기록 | `docs/prompts/delegation_<기능>.md` | [`delegation_recommend_v2.md`](docs/prompts/delegation_recommend_v2.md) (맨 아래 결함 주입 표, 도구 [`scripts/fault_injection.py`](scripts/fault_injection.py)), [`delegation_ai_exploration.md`](docs/prompts/delegation_ai_exploration.md), [`delegation_intake_followup.md`](docs/prompts/delegation_intake_followup.md), [`delegation_evals.md`](docs/prompts/delegation_evals.md) |
 | evals 설계 | `evals/EVAL_DESIGN.md` | 같음 — [`evals/EVAL_DESIGN.md`](evals/EVAL_DESIGN.md) (지표마다 AC·계산 방법·합격선) |
-| evals 데이터셋 | `evals/evalset.jsonl` | 같음 — [`evals/evalset.jsonl`](evals/evalset.jsonl) (25개, 9개 범주) |
+| evals 데이터셋 | `evals/evalset.jsonl` | 같음 — [`evals/evalset.jsonl`](evals/evalset.jsonl) (32개: 기본 25 + 운영 기록 e26 + 공격 6) |
 | evals 러너 | `evals/run_evals.py` | 같음 — [`evals/run_evals.py`](evals/run_evals.py) |
 | evals 결과·이력 | `evals/results/`, `evals/results/history.csv` | 같음 — [`evals/results/`](evals/results/), [`history.csv`](evals/results/history.csv) |
 | judge 사람 라벨 | `evals/judge_labels.jsonl` (judge 사용 시) | 현재 judge를 쓰지 않음 — 이유는 [`evals/EVAL_DESIGN.md` 6절](evals/EVAL_DESIGN.md) |

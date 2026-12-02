@@ -13,6 +13,37 @@
 
 채팅에서 호출하는 서버 추천 흐름과 결과 탭의 통합 카탈로그 검색은 사용하는 코드와 데이터가 다르다. 다음 절에서 두 경로를 구분한다.
 
+### 1.1 경로별 수용 기준 (AC)
+
+사용자가 보는 추천 카드는 모두 **화면 경로**(`recommend_v2.py`)에서 나온다. 채팅도 조건이 다 모이면 결과 탭과 같은 `compute_recommendations`로 결과를 만든다(`frontend/app.py`). **서버 경로**(`/agent/run`)는 채팅에서 조건 추출, 입력 검증, 범위 안내, 후속 질문을 맡고, `/recommend`의 검증 후보(`recommend.py`)는 API와 골든 케이스·evals에서 쓰인다. 그래서 AC마다 어느 경로에 적용되는지와 어디서 검증하는지를 아래처럼 나눈다.
+
+| AC | 서버 경로 (`main.py`, `recommend.py` 등) | 화면 경로 (`frontend/app.py`, `recommend_v2.py` 등) | 결정적 검증 |
+| --- | --- | --- | --- |
+| AC1, AC2 국가·학위·공학 분야 | 적용 | 적용 | GC-01, GC-05, GC-08 / `test_unified_catalogue.py` |
+| AC3 데이터에 있는 항목만 | 적용 (`candidates`) | — (화면은 AC23으로 검사) | GC-06 |
+| AC4 출처 URL·확인일 | 적용 | — | GC-01 |
+| AC5 정보 부족은 `needs_check` | 적용 (`requirement_matcher.py`) | 적용 (`requirement_status`) | GC-04 / `test_requirement_status.py` |
+| AC6 마감·요건 미충족 제외 | 적용 (`excluded`: `deadline_passed`, `requirement_unmet`) | 적용 (`excluded`: `unmet`) | GC-10, GC-11 / `test_requirement_status.py` |
+| AC7, AC17 학비 통화·기간, 장학금 미차감 | 적용 (`cost_matcher.py`) | 환율로 연간 USD 환산 후 비교 (5.2절) | GC-07 |
+| AC8, AC18 지도교수 | — | 적용 (카드의 지도교수 찾기) | AD-01–AD-09 |
+| AC9 조건 완화 없음 | 적용 | 적용 | GC-05, GC-08 / RV-05 |
+| AC10 수집 문서 속 지시문 | 적용 (파서) | 적용 (웹 보충, 요건 조사) | AX-06, `test_requirement_finder.py` |
+| AC11 `GET /health` | 적용 | — | API-01 |
+| AC12 분류 상태 `included` | 적용 | — | GC-06 |
+| AC13 범위 밖 안내 | 적용 (`scopeNotices`) | 채팅에 표시 | GC-03 |
+| AC14 국적·전공만으로 거절 안 함 | 적용 | — | GC-09 |
+| AC15 입력 오류 422 | 적용 | 폼 입력 오류 표시 | GC-02 |
+| AC16 분야 임의 선택 금지 | 적용 (파서) | — | GC-12 (+ evals e13) |
+| AC19 웹 보충 결과 | 적용 (`explore_programmes_web` 도구) | 적용 (결과 탭 보충) | AX-01–AX-06 |
+| AC20, AC29 채팅 짧은 답변·범위 밖 이후 | 적용 (`/agent/run`) | 채팅에 표시 | IF-01–IF-07 (+ evals e19–e22, e26) |
+| AC21 질문 언어로 응답 | — | 적용 | RV-01–RV-03 |
+| AC22, AC24, AC25 5개 대학·예산·난이도 | — | 적용 | RV-04–RV-12, RV-18 |
+| AC23, AC27 실재 과정·출처 표시 | — | 적용 | RV-04, RV-13, `test_unified_catalogue.py` |
+| AC26 장학금 안내 | — | 적용 | RV-14–RV-17 |
+| AC28 카드 링크·요건 항목 | — | 적용 (공식 요건 조사 버튼) | RL-01–RL-06, `test_requirement_finder.py` |
+
+케이스 파일: GC는 `tests/harness/golden_cases.yaml`, RV는 `recommend_v2_cases.yaml`, AX는 `ai_exploration_cases.yaml`, IF는 `intake_followup_cases.yaml`, AD는 `advisor_cases.yaml`, RL은 `report_link_cases.yaml`, API는 `api_cases.yaml`.
+
 ## 2. 구성 요소
 
 | 구성 | 파일 | 역할 |

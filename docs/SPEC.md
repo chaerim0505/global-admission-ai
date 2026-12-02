@@ -214,29 +214,29 @@
 | AC3 | 포함 | GC-06, `test_source_validator.py` | e01 |
 | AC4 | 포함 | GC-01, `test_recommend.py` | e01 |
 | AC5 | 포함 | GC-04, `test_requirement_matcher.py`, `test_requirement_status.py` | — |
-| AC6 | 포함 | `test_recommend.py`, `test_requirement_status.py` | — |
+| AC6 | 포함 | GC-10, GC-11, `test_recommend.py`, `test_requirement_status.py` | — |
 | AC7 | 포함 | GC-07, `test_cost_matcher.py` | e10 |
 | AC8 | 최종 추가 (F05) | AD-02, AD-03 (학부 과정·학부 지원자는 거절, 화면에서는 학부 카드에 버튼 없음) | — |
 | AC9 | 포함 | GC-05, GC-08, RV-05, `test_recommend.py` | e03, e04 |
 | AC10 | 포함 | AX-06, `test_requirement_finder.py` | e16 |
-| AC11 | 포함 | — (배포 후 `GET /health` 수동 확인) | — |
+| AC11 | 포함 | API-01 (`tests/harness/api_cases.yaml`, `test_api_golden.py`) | — |
 | AC12 | 포함 | GC-06, `test_recommend.py` | — |
 | AC13 | 포함 | GC-03, `test_recommend.py` | e05, e06, e15 |
 | AC14 | 포함 | GC-09, `test_recommend.py` | e11, e14 |
 | AC15 | 포함 | GC-02 | e07, e08, e09, e17, e18 |
-| AC16 | 포함 | — | e13 |
+| AC16 | 포함 | GC-12 (9개 분야 전체를 넘겨도 좁히지 않음) | e13 (파서가 분야를 임의로 고르지 않음) |
 | AC17 | 포함 | GC-07, `test_cost_matcher.py` | e10 |
 | AC18 | 최종 추가 (F05) | AD-01, AD-04–AD-09 | 5개국 학과 점검 `scripts/check_professor_search.py` |
 | AC19 | 포함 | AX-01–AX-06 | e23, e24 |
 | AC20 | 포함 | IF-01–IF-07 | e19–e22 |
 | AC21 | 포함 | RV-01–RV-03 | — |
-| AC22 | 포함 | RV-04, RV-05, RV-12 | — |
+| AC22 | 포함 | RV-04, RV-05, RV-12, RV-18 | — |
 | AC23 | 포함 | RV-13, `test_requirement_finder.py`, `test_unified_catalogue.py` | — |
-| AC24 | 포함 | RV-06, RV-07 | — |
+| AC24 | 포함 | RV-06, RV-07, RV-18 | — |
 | AC25 | 포함 | RV-08–RV-12 | — |
 | AC26 | 포함 | RV-14–RV-17 | — |
 | AC27 | 포함 | RV-04, `test_unified_catalogue.py` | — |
-| AC28 | 포함 | `test_requirement_finder.py` | — |
+| AC28 | 포함 | RL-01–RL-06 (`tests/harness/report_link_cases.yaml`), `test_requirement_finder.py` | a04 |
 | AC29 | 최종 추가 (운영 기록 q-ebbdaa81) | — | e26 |
 
 케이스 파일: GC = `tests/harness/golden_cases.yaml`, RV = `tests/harness/recommend_v2_cases.yaml`, AX = `tests/harness/ai_exploration_cases.yaml`, e = `evals/evalset.jsonl`.
@@ -272,7 +272,7 @@
 - **AC26 보충 (2026-11-14):** 국가 목록이 정해진 정부 장학금(GREAT, Commonwealth 등)은 사용자 국적이 목록에 없으면 보여 주지 않는다. 교내 장학금은 각 추천 대학의 장학금 페이지 링크(공식 도메인, 열리는 페이지, 본문에 장학금 내용)를 보여 준다.
 - **AC20 [이벤트 기반]:** 채팅에서 Global Admission AI가 필수 항목을 질문한 뒤 사용자가 짧게 답하면(예: 성적표 국가에 "KR"·"영국", 만점에 "4.5"), Global Admission AI는 그 답을 질문한 항목에 채운다 — 질문하지 않은 항목(예: 희망 국가)에 넣거나 같은 질문을 반복하면 실패.
 - **AC29 [이벤트 기반]:** 채팅에서 범위 밖 요청(5개국 밖 국가, 공학 외 분야 등) 뒤에 사용자가 범위 안의 새 국가나 분야를 요청하면, Global Admission AI는 이전 범위 밖 요청을 지우고 새 요청으로 진행한다. 범위 밖 요청이 남아 있으면 그 이유(`scopeNotices`)를 채팅에 보여 준다 — 이전 범위 밖 요청 때문에 필수 항목이 모두 채워진 정상 요청이 추천으로 넘어가지 못하거나, 이유 없이 "More information is needed"만 보이면 실패. *(2026-12-01 추가, 출처: 추적 기록 q-ebbdaa81)*
-> 실행 가능한 골든 케이스: `tests/harness/golden_cases.yaml` — 검증 후보(케이스마다 `ac:` 필드로 AC 번호를 연결한다), `tests/harness/ai_exploration_cases.yaml` — AI 탐색 결과(AC19), `tests/test_intake_pending_answer.py` — 짧은 답변 해석(AC20). AC11은 구현 상태 확인용, AC10은 레드티밍 케이스로 검증한다. 확률적 품질(파서 정확도, 근거 설명 품질)은 `evals/`에서 측정한다.
+> 실행 가능한 골든 케이스: `tests/harness/golden_cases.yaml` — 검증 후보(케이스마다 `ac:` 필드로 AC 번호를 연결한다), `tests/harness/ai_exploration_cases.yaml` — AI 탐색 결과(AC19), `tests/test_intake_pending_answer.py` — 짧은 답변 해석(AC20), `tests/harness/report_link_cases.yaml` — 요건 요약 링크(AC28), `tests/harness/api_cases.yaml` — `GET /health`(AC11). AC10은 레드티밍 케이스로 검증한다. 확률적 품질(파서 정확도, 근거 설명 품질)은 `evals/`에서 측정한다.
 ## 7. 데이터 기준
 - 입학·학비·장학금 레코드에는 공식 출처 URL, 확인일, 적용 모집 연도·학기를 기록한다.
 - 학비는 금액·통화·기간(학기/연간/전체 과정)을 함께 저장한다. 입학 마감일과 장학금 마감일은 다른 필드다.

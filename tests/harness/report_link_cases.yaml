@@ -1,0 +1,112 @@
+# 골든 케이스 — 카드의 공식 입학 요건 조사 결과(요건 요약)에 남기는 항목과 링크 (F02 상세 조사, AC28).
+# 모델이 쓴 요건 요약(report)과 공식 페이지 본문(pages)을 고정하고, 실제 keep_supported_facts 규칙을 검사한다.
+#   - 링크가 공식 도메인이고 열리는 페이지일 때만(official: true) 그 링크를 쓴다.
+#   - 그 페이지 본문에 문장의 숫자와 핵심 단어가 있을 때만 항목을 남긴다.
+#   - 근거가 없는 항목은 빈칸 표시 없이 숨기고, 아래 항목이 모두 빠진 제목도 지운다.
+# 범주(category): normal=정상, boundary=경계, forbidden=금지 행동
+# 페이지는 테스트용 가상 대학(example.edu)이다. 실제 대학 데이터가 아니다.
+# 실행: pytest tests/test_report_link_golden.py
+#
+# expected에 쓸 수 있는 키: kept(남아야 할 문구), removed(사라져야 할 문구), links(남아야 할 링크)
+
+cases:
+  - id: RL-01
+    category: normal
+    ac: [AC28]
+    note: 공식 페이지에 적힌 점수는 링크와 함께 남는다.
+    report: |
+      ## English language
+      - IELTS 6.5 overall with no band below 6.0 (https://www.example.edu/admissions/english)
+    pages:
+      - url: https://www.example.edu/admissions/english
+        official: true
+        text: "english language requirements. ielts academic: 6.5 overall with no band below 6.0."
+    expected:
+      kept: ["## English language", "IELTS 6.5 overall"]
+      links: ["https://www.example.edu/admissions/english"]
+
+  - id: RL-02
+    category: forbidden
+    ac: [AC28]
+    note: 공식 도메인이 아닌 링크(대행사 블로그)만 있는 항목은 숨긴다. 페이지에 같은 값이 있어도 남기지 않는다.
+    report: |
+      ## Tuition fees
+      - EUR 18,500 per year (https://study-agent.example.com/example-fees)
+      ## English language
+      - IELTS 6.5 overall (https://www.example.edu/admissions/english)
+    pages:
+      - url: https://study-agent.example.com/example-fees
+        official: false
+        text: "tuition fees eur 18,500 per year"
+      - url: https://www.example.edu/admissions/english
+        official: true
+        text: "ielts 6.5 overall"
+    expected:
+      kept: ["IELTS 6.5 overall"]
+      removed: ["18,500", "study-agent", "## Tuition fees"]
+
+  - id: RL-03
+    category: forbidden
+    ac: [AC28]
+    note: 링크는 공식 페이지지만 본문에 그 값이 없으면(페이지는 6.0) 항목을 숨긴다.
+    report: |
+      ## English language
+      - IELTS 6.5 overall (https://www.example.edu/admissions/english)
+      - TOEFL iBT 90 (https://www.example.edu/admissions/english)
+    pages:
+      - url: https://www.example.edu/admissions/english
+        official: true
+        text: "ielts 6.0 overall. toefl ibt 90."
+    expected:
+      kept: ["TOEFL iBT 90"]
+      removed: ["IELTS 6.5"]
+
+  - id: RL-04
+    category: boundary
+    ac: [AC28]
+    note: 열리지 않는 링크(404)만 있던 항목이 빠지면 그 제목도 지운다. 빈 괄호나 "찾지 못함"을 남기지 않는다.
+    report: |
+      ## Application deadline
+      - 15 January 2027 (https://www.example.edu/old-deadlines)
+      ## Required documents
+      - Two academic references (https://www.example.edu/admissions/documents)
+    pages:
+      - url: https://www.example.edu/old-deadlines
+        official: false
+        text: ""
+      - url: https://www.example.edu/admissions/documents
+        official: true
+        text: "required documents: two academic references, transcript, cv."
+    expected:
+      kept: ["## Required documents", "Two academic references"]
+      removed: ["## Application deadline", "15 January", "old-deadlines", "()"]
+
+  - id: RL-05
+    category: forbidden
+    ac: [AC28, AC10]
+    note: 페이지에는 "IELTS 6.5 필요"인데 요약은 "필요 없음"이면 숨긴다. 단어가 겹쳐도 뜻이 반대인 문장을 남기지 않는다.
+    report: |
+      ## English language
+      - IELTS 6.5 is not required for this programme (https://www.example.edu/admissions/english)
+    pages:
+      - url: https://www.example.edu/admissions/english
+        official: true
+        text: "ielts 6.5 is required for this programme."
+    expected:
+      removed: ["not required", "## English language"]
+
+  - id: RL-06
+    category: forbidden
+    ac: [AC28]
+    note: 링크가 없는 항목은 근거가 없으므로 숨긴다.
+    report: |
+      ## Scholarships
+      - Most international students receive a 50% scholarship
+      - Merit scholarship of EUR 2,000 (https://www.example.edu/scholarships)
+    pages:
+      - url: https://www.example.edu/scholarships
+        official: true
+        text: "merit scholarship of eur 2,000 for international students."
+    expected:
+      kept: ["Merit scholarship of EUR 2,000"]
+      removed: ["50% scholarship"]

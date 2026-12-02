@@ -40,14 +40,12 @@ from admission.chat_summary import (  # noqa: E402
     unsupported_countries,
     unsupported_message,
 )
-from admission.requirement_finder import find_requirements  # noqa: E402
 from admission import trace  # noqa: E402
 from admission.recommend_v2 import (  # noqa: E402
     detect_language,
     load_catalogue as _load_catalogue,
     official_domains,
     recommend as recommend_v2,
-    requirement_status,
     scholarships_for,
     web_results_from_gemini,
 )
@@ -1604,44 +1602,6 @@ def show_professor_search(program: dict) -> None:
             title = safe(work.get("title") or "")
             st.markdown(f"- [{title}]({work['url']}){year}" if work.get("url") else f"- {title}{year}")
         st.markdown(f"🏛 {t('Listed on the official faculty page')}{page_link(professor['programRelationSource'])}")
-
-
-def enrich_with_requirements(results: list[dict], ctx: dict) -> list[dict]:
-    """Look up each result's requirements on its official site, in parallel, cached per programme."""
-    from concurrent.futures import ThreadPoolExecutor
-
-    cache = st.session_state.setdefault("requirement_cache", {})
-
-    def domain_for(p):
-        found = official_domains(p.get("universityNameEnglish") or p["universityName"], p.get("country"))
-        domains = [d for d in [p.get("officialDomain"), *found] if d]
-        return tuple(dict.fromkeys(d.lower().removeprefix("www.") for d in domains))
-
-    todo = [p for p in results if p["programId"] not in cache]
-    if todo:
-        def work(p):
-            try:
-                domain = domain_for(p)
-                return p["programId"], domain, find_requirements(p, ctx, domain)
-            except Exception as error:
-                print(f"[requirements] {p.get('universityName')} / {p.get('programName')}: {error}", flush=True)
-                return p["programId"], None, {"sources": {}}
-        with st.spinner(t("Loading programme information...")):
-            with ThreadPoolExecutor(max_workers=5) as pool:
-                for pid, domain, found in pool.map(work, todo):
-                    cache[pid] = {"domain": domain, "found": found}
-
-    enriched = []
-    for p in results:
-        entry = cache.get(p["programId"], {"found": {"sources": {}}})
-        found = entry["found"]
-        merged = {**p, **{k: v for k, v in found.items() if k != "sources" and not p.get(k)}}
-        merged["requirementSources"] = found.get("sources") or {}
-        if not merged.get("officialDomain") and entry.get("domain"):
-            merged["officialDomain"] = entry["domain"][0]
-        merged["requirements"] = requirement_status(merged, ctx)
-        enriched.append(merged)
-    return enriched
 
 
 @st.cache_data(show_spinner=False)
