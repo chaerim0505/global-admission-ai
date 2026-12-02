@@ -22,7 +22,7 @@
 - AI 탐색 결과 0개는 `min_count: 1` 조건에 따라 실패로 센다.
 - 검증 후보가 나와야 하는 `e01`, `e10`, `e11`은 `must_include`로 기대 후보가 포함됐는지 확인한다.
 
-## 2. 평가 데이터셋 — `evalset.jsonl` (v1 25개 + 공격 6개, 11절)
+## 2. 평가 데이터셋 — `evalset.jsonl` (v1 25개 + 운영 기록 1개(e26, 9절) + 공격 6개(11절))
 
 각 케이스는 `id`, `category`, `metric`, `ac`, `mode`, `input` 또는 `query`, `expect`, `graders`, `note`를 포함한다. 짧은 답변처럼 이전 대화가 필요한 케이스에는 `previous`도 포함한다. `expect`에는 기대 필드와 결과가 충족해야 할 조건을 기록한다.
 
@@ -217,6 +217,14 @@ PYTHONPATH=src python evals/run_evals.py --live --change "기준점 3/3"
 ```
 
 변동 폭 = 세 실행에서 지표의 최댓값 − 최솟값.
+
+### 운영 기록에서 추가한 케이스
+
+| 케이스 | 출처 요청 | 실패 내용 | 실패 단계 | 기대 결과 |
+| --- | --- | --- | --- | --- |
+| e26 | q-ebbdaa81 (2026-12-01) | 앞 대화의 범위 밖 요청(Canada, MBA 등)이 `outOfScopeRequests`에 계속 남아, 필수 항목이 모두 채워진 "cs master in us" 요청이 `needs_input`으로 막힘. 화면은 이유 없이 "More information is needed" | 조건 합치기(`context_merge.py`), 화면의 안내(`scopeNotices` 미표시) | AC29: `ready` = true, 희망 국가 US |
+
+AC29는 이 실패를 보고 스펙에 추가했다(기준 변경). 기대 결과가 AC에 없던 동작이라, 케이스를 넣기 전에 AC를 먼저 정했다.
 
 ## 10. 개선 회차
 

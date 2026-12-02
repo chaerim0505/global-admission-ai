@@ -301,7 +301,7 @@ grep '"q-1a2b3c4d"' logs/trace.jsonl         # 화면에 나온 요청 id로 찾
 | 문서 | 내용 |
 | --- | --- |
 | [`docs/PROBLEM.md`](docs/PROBLEM.md) | 문제 정의 |
-| [`docs/SPEC.md`](docs/SPEC.md) | 스펙, 수용 기준(AC1–AC28), **MVP 포함 AC 표는 6.0절** |
+| [`docs/SPEC.md`](docs/SPEC.md) | 스펙, 수용 기준(AC1–AC29), **MVP 포함 AC 표는 6.0절** |
 | [`docs/ontology.yaml`](docs/ontology.yaml) | 온톨로지 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 데이터 흐름, 구성 요소, 도구, RAG, 실패 처리, 추적 기록(8절), 위협 목록(9절) |
 | [`config/rag.yaml`](config/rag.yaml) | RAG 설정 |
