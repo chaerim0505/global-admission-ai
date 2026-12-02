@@ -319,3 +319,17 @@ KO.update({
     "See which requirements still need checking.": "추가 확인이 필요한 요건을 살펴보세요.",
 })
 KO.update({'Available fields': '현재 등록된 분야', 'Coverage varies by country and degree. Other field options are reserved for future data.': '국가·학위별 등록 분야는 다릅니다. 나머지 분야 선택지는 향후 데이터 확장을 위해 제공됩니다.', 'Catalogue coverage': '검색 가능한 대학·학위 범위', 'universities': '개 대학', 'programmes': '개 과정', 'Every listed university has undergraduate, master and doctoral entries. Detailed admissions remain subject to checking.': '모든 등록 대학에서 학사·석사·박사 과정을 검색할 수 있습니다. 상세 입학 요건은 추가 확인이 필요합니다.'})
+KO.update({
+    # midterm-2 feedback 1-3 (src/admission/ui_status.py)
+    'Your conditions': '내 조건',
+    'minimum': '최소',
+    'Takes up to 2 minutes. If it takes longer, the search stops and you can press the button again.': '최대 2분 걸립니다. 더 걸리면 검색을 멈추고, 버튼을 다시 누를 수 있습니다.',
+    'The official site search took too long and was stopped. Please press the button again.': '공식 사이트 검색이 너무 오래 걸려 멈췄습니다. 버튼을 다시 눌러 주세요.',
+    'Could not reach Gemini. Check the internet connection and press the button again.': 'Gemini에 연결하지 못했습니다. 인터넷 연결을 확인하고 버튼을 다시 눌러 주세요.',
+    'The server is starting up (this can take up to a minute after a quiet period). Please try again.': '서버가 켜지는 중입니다(한동안 사용이 없으면 최대 1분 걸립니다). 잠시 후 다시 시도해 주세요.',
+    'Could not reach the server. Check the internet connection and try again.': '서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.',
+    'The email or password is incorrect.': '이메일 또는 비밀번호가 맞지 않습니다.',
+    'The server had a problem saving or reading accounts. Please try again in a moment.': '서버에서 계정 정보를 저장하거나 읽지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    'Creating your account... The first request can take up to a minute.': '계정을 만드는 중입니다... 첫 요청은 최대 1분 걸릴 수 있습니다.',
+    'Signing in... The first request can take up to a minute.': '로그인 중입니다... 첫 요청은 최대 1분 걸릴 수 있습니다.',
+})

@@ -41,6 +41,7 @@ from admission.chat_summary import (  # noqa: E402
     unsupported_message,
 )
 from admission import trace  # noqa: E402
+from admission.ui_status import account_error, condition_rows, error_message  # noqa: E402
 from admission.recommend_v2 import (  # noqa: E402
     detect_language,
     load_catalogue as _load_catalogue,
@@ -1213,6 +1214,9 @@ def clean_report_links(text: str, domains: tuple[str, ...], blocked: list[str] |
                                 lambda url: page_link(url).removeprefix(" · "))
 
 
+OFFICIAL_SEARCH_TIMEOUT_MS = 120_000
+
+
 def show_official_search(program: dict) -> None:
     """Button on each card: Gemini researches the official site and writes a report (demo flow).
 
@@ -1228,7 +1232,8 @@ def show_official_search(program: dict) -> None:
     state_key = "official_search_" + uid
     english = st.session_state.get("ui_language") != "ko"
 
-    if st.button("🔎 " + t("Search official admission requirements"), key="official_btn_" + uid):
+    if st.button("🔎 " + t("Search official admission requirements"), key="official_btn_" + uid,
+                 help=t("Takes up to 2 minutes. If it takes longer, the search stops and you can press the button again.")):
         import time as _time
         started = _time.perf_counter()
         try:
@@ -1290,7 +1295,9 @@ Rules:
 - Write in {language}."""
 
             with st.spinner(t("Searching official university admission requirements...")):
-                client = genai.Client(api_key=api_key)
+                # stop waiting after OFFICIAL_SEARCH_TIMEOUT_MS instead of leaving the card spinning (feedback 1-3)
+                client = genai.Client(api_key=api_key,
+                                      http_options=types.HttpOptions(timeout=OFFICIAL_SEARCH_TIMEOUT_MS))
                 response = client.models.generate_content(
                     model=model, contents=prompt,
                     config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0),
@@ -1308,9 +1315,8 @@ Rules:
             st.session_state[state_key] = {"text": text, "sources": citations, "model": model,
                                            "blocked": blocked[:6], "unanswered": len(unanswered)}
         except Exception as error:
-            message = str(error)
-            if "429" in message or "402" in message or "RESOURCE_EXHAUSTED" in message:
-                message = t("Gemini API quota exceeded. Please try again later.")
+            known = error_message(error)
+            message = t(known) if known else str(error)
             st.session_state[state_key] = {"error": message, "errorType": type(error).__name__}
         done = st.session_state[state_key]
         facts = [line for line in (done.get("text") or "").splitlines() if line.strip() and not line.lstrip().startswith("#")]
@@ -1417,6 +1423,24 @@ def show_requirement_summary(program: dict) -> None:
         st.markdown(line)
 
 
+def show_conditions(program: dict) -> None:
+    """Which of the applicant's conditions this programme meets, does not meet, or cannot check yet (AC5)."""
+    rows = condition_rows(program.get("requirements"))
+    if not rows:
+        return
+    parts = []
+    for row in rows:
+        icon, status = STATUS_LABELS[row["status"]]
+        reason = row["reason"]
+        if reason.startswith("minimum "):
+            note = t("minimum") + " " + reason.removeprefix("minimum ")
+        else:
+            note = t(REASON_LABELS[reason]) if reason in REASON_LABELS else ""
+        parts.append(f"{icon} **{t(ITEM_LABELS.get(row['item'], row['item']))}** {t(status)}"
+                     + (f" ({safe(note)})" if note else ""))
+    st.markdown(f"**{t('Your conditions')}**: " + " · ".join(parts))
+
+
 def show_recommendation_card(program: dict) -> None:
     """Result card: what the applicant needs, with official links (SPEC F02, F08, AC24, AC25, AC27)."""
     english = st.session_state.get("ui_language") != "ko"
@@ -1435,6 +1459,7 @@ def show_recommendation_card(program: dict) -> None:
             + ("  " + " ".join(f"`{b}`" for b in badges) if badges else "")
         )
 
+        show_conditions(program)
         show_requirement_summary(program)
 
         sources = program.get("requirementSources") or {}
@@ -1752,16 +1777,14 @@ def login_user(email, password):
                 "email": email.strip(),
                 "password": password,
             },
-            timeout=45,
+            timeout=60,
         )
 
         if response.status_code != 200:
-            return {
-                "error": (
-                    f"{t('Sign-in failed')}: HTTP {response.status_code} "
-                    f"- {response.text}"
-                )
-            }
+            message = t(account_error(response.status_code, action="sign-in"))
+            if message in (t("Sign-in failed"),):
+                message += f": HTTP {response.status_code}"
+            return {"error": message}
 
         data = response.json()
 
@@ -1772,15 +1795,8 @@ def login_user(email, password):
 
         return data
 
-    except requests.Timeout:
-        return {
-            "error": t("The server took too long to respond. Please try again shortly.")
-        }
-
     except requests.RequestException as error:
-        return {
-            "error": f"{t('Could not reach the server')}: {type(error).__name__}"
-        }
+        return {"error": t(account_error(error=error, action="sign-in"))}
 
 
 
@@ -1830,13 +1846,15 @@ def show_login():
                 if not email.strip() or not password:
                     st.error(t("Please enter your email and password."))
                 elif mode == "Create account":
-                    result = register_user(email, password)
+                    with st.spinner(t("Creating your account... The first request can take up to a minute.")):
+                        result = register_user(email, password)
                     if result.get("error"):
                         st.error(result["error"])
                     else:
                         st.success(t("Account created. Choose Sign in to log in."))
                 else:
-                    result = login_user(email, password)
+                    with st.spinner(t("Signing in... The first request can take up to a minute.")):
+                        result = login_user(email, password)
                     if result.get("error"):
                         st.error(result["error"])
                     else:
@@ -1976,28 +1994,19 @@ def register_user(email, password):
                 "email": email.strip(),
                 "password": password,
             },
-            timeout=15,
+            timeout=60,  # the API server can take close to a minute to wake up after a quiet period
         )
 
         if response.status_code == 201:
             return response.json()
 
-        if response.status_code == 409:
-            return {"error": t("This email is already registered.")}
+        message = t(account_error(response.status_code))
+        if message == t("Sign-up failed"):
+            message += ": HTTP " + str(response.status_code)
+        return {"error": message}
 
-        if response.status_code == 422:
-            return {
-                "error": t("Enter a valid email and a password of at least 8 characters.")
-            }
-
-        return {
-            "error": t("Sign-up failed") + ": HTTP " + str(response.status_code)
-        }
-
-    except requests.RequestException:
-        return {
-            "error": t("Could not reach the server")
-        }
+    except requests.RequestException as error:
+        return {"error": t(account_error(error=error))}
 
 
 def get_current_user(token):
@@ -2019,9 +2028,9 @@ def get_current_user(token):
             "error": t("Your session has expired. Please sign in again.")
         }
 
-    except requests.RequestException:
+    except requests.RequestException as error:
         return {
-            "error": "사용자 정보를 확인할 수 없습니다."
+            "error": t(account_error(error=error, action="sign-in"))
         }
 
 

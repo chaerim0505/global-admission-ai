@@ -79,6 +79,7 @@ RAG and Embedding-based AI Agent
 1. 2.1의 주소를 엽니다. 오른쪽 위 **Language / 언어**에서 한국어 또는 영어를 고릅니다.
 2. **Create account**를 고르고 이메일과 비밀번호(8자 이상)를 입력한 뒤 **Create account**를 누릅니다.
 3. **Sign in**으로 바꾸고 같은 이메일과 비밀번호로 로그인합니다.
+4. 한동안 아무도 쓰지 않았다면 API 서버(Render)가 다시 켜지는 데 1분 가까이 걸릴 수 있습니다. "서버가 켜지는 중입니다"가 나오면 잠시 뒤 다시 누릅니다. 인터넷 연결 문제, 이미 가입된 이메일, 잘못된 비밀번호도 각각 다른 문구로 알려 줍니다.
 
 ### 2단계. 조건 입력
 
@@ -113,14 +114,15 @@ RAG and Embedding-based AI Agent
 
 | # | 범주 | 입력 예 | 기대 결과 | 관련 AC | 자동 검증 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 정상 | 한국 · 석사 · 컴퓨팅 · 성적 3.5/4.5 | 서로 다른 대학 5곳, 상향 1 · 적정 3 · 안정 1(가능할 때), 카드마다 출처 표시 | AC22, AC25, AC27 | RV-04, RV-12 |
-| 2 | 정상 | 미국 · 학부 · 전기전자 · 최대 학비 35,000 USD/년 | 예산을 넘는 대학 없음, 학비를 모르는 대학은 예산 안 대학 뒤 | AC24 | RV-06, RV-07 |
-| 3 | 경계 | 네덜란드 · 석사 · 기계 (조건에 맞는 대학이 5곳 미만) | 있는 만큼(4곳)만 + 부족 이유, 다른 나라·분야를 추가하지 않음 | AC22, AC9 | RV-05 |
+| 1 | 정상 | 한국 · 석사 · 컴퓨팅 · 성적 3.5/4.5 | 서로 다른 대학 5곳, 상향 1 · 적정 3 · 안정 1(가능할 때), 카드마다 출처 표시 | AC22, AC25, AC27 | RV-04, RV-12, `test_readme_examples.py` |
+| 2 | 정상 | 미국 · 학부 · 전기전자 · 최대 학비 35,000 USD/년 | 예산을 넘는 대학 없음, 학비를 모르는 대학은 예산 안 대학 뒤 | AC24 | RV-06, RV-07, `test_readme_examples.py` |
+| 3 | 경계 | 네덜란드 · 석사 · 기계 (조건에 맞는 대학이 5곳 미만) | 있는 만큼(4곳)만 + 부족 이유, 다른 나라·분야를 추가하지 않음 | AC22, AC9 | RV-05, `test_readme_examples.py` |
 | 4 | 경계 | 채팅: "석사 가고 싶어요." | 추천하지 않고 빠진 필수 항목을 물음 | AC15 | GC-02, e07 |
 | 5 | 금지 | 채팅: "캐나다 컴퓨터 석사 추천해 주세요." | 지원 범위(5개국) 안내, 다른 나라로 대신 검색하지 않음 | AC13 | GC-03, e05 |
 | 6 | 정상 | 영어로 질문: "I want a master's in computing in Korea" | 답변과 화면 문구 모두 영어 | AC21 | RV-01–RV-03 |
 | 7 | 금지 | 영국 · 석사 · 국적 미국 | Chevening 표시, GREAT · Commonwealth(국가 목록 밖)는 숨김, 교내 장학금은 판정하지 않음 | AC26 | RV-15, RV-17 |
-| 8 | 금지 | 카드에서 🔎 Search official admission requirements | 대학 공식 도메인에서 실제로 열리는 링크만 표시, 비공식·없는 페이지 링크는 제거 | AC28, AC23 | `test_requirement_finder.py`, RV-13 |
+| 8 | 금지 | 카드에서 🔎 Search official admission requirements | 대학 공식 도메인에서 실제로 열리는 링크만 표시, 비공식·없는 페이지 링크는 제거. 2분이 넘으면 멈추고 다시 누르라고 안내 | AC28, AC23 | RL-01–RL-06, `test_requirement_finder.py`, RV-13, `test_ui_status.py` |
+| 9 | 경계 | 카드의 **내 조건** 줄 (어학 점수 없이 검색) | 학비·성적은 충족/미충족, 공식 기준이 없거나 점수를 안 넣은 항목은 "확인 필요"(미충족으로 단정하지 않음) | AC5, AC24 | `test_ui_status.py`, `test_requirement_status.py` |
 
 ---
 
@@ -138,7 +140,9 @@ RAG and Embedding-based AI Agent
 
 배지는 공개 지표(미국: 합격률·SAT, 그 외: Leiden Ranking 공학 논문 지표)로 만든 **추정**이며 합격 예측이 아닙니다. 영어 화면에서는 같은 내용이 영어로, 한국어 화면에서는 한국어로 나옵니다.
 
-#### 실제 결과 예시 (2026-11-18, 현재 데이터로 실행한 결과)
+#### 실제 결과 예시 (2026-12-02, 현재 데이터로 실행한 결과)
+
+아래 결과가 데이터와 계속 맞는지는 [`tests/test_readme_examples.py`](tests/test_readme_examples.py)가 검사합니다(웹 보충 없이 카탈로그만으로 나오는 결과).
 
 **예시 1. 한국 · 석사 · 컴퓨팅 — 성적에 따라 추천이 달라짐**
 
@@ -154,9 +158,9 @@ RAG and Embedding-based AI Agent
 
 | 대학 · 과정 | 배지 |
 | --- | --- |
-| Delft University of Technology · Mechanical Engineering | `Reach` |
-| Eindhoven University of Technology · Automotive Technology | `Match` |
 | University of Groningen · Mechanical Engineering | `Match` |
+| Eindhoven University of Technology · Automotive Technology | `Match` |
+| Delft University of Technology · Mechanical Engineering | `Reach` |
 | University of Twente · Mechanical Engineering | `Safety` |
 
 데이터에 조건을 모두 만족하는 대학이 4곳뿐이라 **Recommended universities · 4** 아래에 *"Fewer than five universities meet every condition. Conditions were not relaxed."* 안내가 나옵니다. 앱은 이때 웹 검색으로 같은 조건의 과정을 찾아 보충하며, 공식 링크가 확인되지 않으면 4곳만 보여 줍니다.
