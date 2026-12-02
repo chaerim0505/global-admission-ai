@@ -321,8 +321,18 @@ KO.update({
 KO.update({'Available fields': '현재 등록된 분야', 'Coverage varies by country and degree. Other field options are reserved for future data.': '국가·학위별 등록 분야는 다릅니다. 나머지 분야 선택지는 향후 데이터 확장을 위해 제공됩니다.', 'Catalogue coverage': '검색 가능한 대학·학위 범위', 'universities': '개 대학', 'programmes': '개 과정', 'Every listed university has undergraduate, master and doctoral entries. Detailed admissions remain subject to checking.': '모든 등록 대학에서 학사·석사·박사 과정을 검색할 수 있습니다. 상세 입학 요건은 추가 확인이 필요합니다.'})
 KO.update({
     # midterm-2 feedback 1-3 (src/admission/ui_status.py)
-    'Your conditions': '내 조건',
-    'minimum': '최소',
+    'Grade': '성적',
+    'Grade: used only for the difficulty tier': '성적: 난이도 등급에만 반영',
+    'Grade: not entered, not used': '성적: 입력하지 않아 반영하지 않음',
+    'Grade: this university has no difficulty indicator, not used': '성적: 이 대학은 난이도 지표가 없어 반영하지 않음',
+    'Language and deadline: not in this data, not used for ranking. Press 🔎 below to find them on the official pages and compare.': '어학·마감일: 이 데이터에 없어 추천에 반영하지 않음. 아래 🔎 버튼을 누르면 공식 페이지에서 찾아 내 조건과 비교합니다.',
+    'Your conditions vs. official requirements': '내 조건과 공식 요건 비교',
+    'yours': '내 점수',
+    'or higher': '이상',
+    'Not found on the official pages': '공식 페이지에서 찾지 못함',
+    'check on the university website': '대학 웹사이트에서 직접 확인',
+    'Shown only when the official page actually states the value. Different grade scales or another test are shown without a verdict.': '공식 페이지 본문에 그 값이 실제로 적혀 있을 때만 표시합니다. 성적 만점이 다르거나 다른 시험이면 충족 여부 없이 값만 보여 줍니다.',
+    'Full research notes': '전체 조사 내용',
     'Takes up to 2 minutes. If it takes longer, the search stops and you can press the button again.': '최대 2분 걸립니다. 더 걸리면 검색을 멈추고, 버튼을 다시 누를 수 있습니다.',
     'The official site search took too long and was stopped. Please press the button again.': '공식 사이트 검색이 너무 오래 걸려 멈췄습니다. 버튼을 다시 눌러 주세요.',
     'Could not reach Gemini. Check the internet connection and press the button again.': 'Gemini에 연결하지 못했습니다. 인터넷 연결을 확인하고 버튼을 다시 눌러 주세요.',

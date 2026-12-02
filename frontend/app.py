@@ -22,7 +22,7 @@ def _secret(name: str, default: str) -> str:
 
 API_BASE_URL = _secret("API_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
 # show_official_search()의 프롬프트를 바꾸면 올린다(추적 기록에 남는 버전).
-OFFICIAL_SEARCH_PROMPT_VERSION = "official_search v1"
+OFFICIAL_SEARCH_PROMPT_VERSION = "official_search v2"  # v2 (2026-12-02): GPA as minimum/scale, one test per line
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +41,8 @@ from admission.chat_summary import (  # noqa: E402
     unsupported_message,
 )
 from admission import trace  # noqa: E402
-from admission.ui_status import account_error, condition_rows, error_message  # noqa: E402
+from admission.requirement_compare import compare, matched_conditions, read_minimums  # noqa: E402
+from admission.ui_status import account_error, error_message  # noqa: E402
 from admission.recommend_v2 import (  # noqa: E402
     detect_language,
     load_catalogue as _load_catalogue,
@@ -1142,32 +1143,6 @@ TIER_LABELS = {
     "safety": "Safety",
     "unknown": "Difficulty not available",
 }
-STATUS_LABELS = {
-    "met": ("✅", "Met"),
-    "unmet": ("❌", "Not met"),
-    "needs_check": ("⚠️", "Needs checking"),
-}
-ITEM_LABELS = {
-    "academic": "Grade requirement",
-    "language": "Language requirement",
-    "tuition": "Tuition vs. budget",
-    "deadline": "Application deadline",
-}
-REASON_LABELS = {
-    "minimum_not_published": "minimum not published, check the official guide",
-    "scale_not_comparable": "grading scales cannot be compared",
-    "different_scale": "different grading scale, check the official conversion",
-    "not_recorded": "not recorded yet, check the official guide",
-    "no_score_entered": "enter your language test score to compare",
-    "test_not_listed": "your test is not listed for this programme",
-    "budget": "compared with your maximum tuition",
-}
-BUDGET_LABELS = {
-    "within": "Within your budget",
-    "needs_check": "Tuition to be checked",
-}
-
-
 def program_domains(program: dict) -> tuple[str, ...]:
     found = official_domains(program.get("universityNameEnglish") or program["universityName"], program.get("country"))
     domains = [d for d in [program.get("officialDomain"), *found] if d]
@@ -1292,6 +1267,8 @@ Rules:
 - Do not invent anything. If a section is not on the official site, leave that section out.
   Do not write "NOT VERIFIED" or "not found".
 - Do not convert grades or predict admission.
+- Write a minimum GPA as minimum/scale exactly as the page gives it (e.g. 3.0/4.0), and each test with its
+  overall minimum score (e.g. IELTS 6.5, TOEFL iBT 90), one fact per line.
 - Write in {language}."""
 
             with st.spinner(t("Searching official university admission requirements...")):
@@ -1353,7 +1330,9 @@ Rules:
             st.info(t("No fact could be confirmed on an official page. The university's website may block "
                       "automatic checking. Please use the University website link above."))
         return
-    st.markdown(result.get("text", ""))
+    show_comparison(result.get("text", ""))
+    with st.expander(t("Full research notes"), expanded=False):
+        st.markdown(result.get("text", ""))
     if result.get("sources"):
         st.markdown("**" + t("Official pages used") + "**")
         for url in result["sources"]:
@@ -1423,22 +1402,86 @@ def show_requirement_summary(program: dict) -> None:
         st.markdown(line)
 
 
-def show_conditions(program: dict) -> None:
-    """Which of the applicant's conditions this programme meets, does not meet, or cannot check yet (AC5)."""
-    rows = condition_rows(program.get("requirements"))
-    if not rows:
+COMPARE_NAMES = {"academic": "Grade", "language": "Language", "deadline": "Deadline"}
+
+
+def score_text(value: float) -> str:
+    """3.0, 4.5, 7.0 (one decimal below 10) and 90, 100 (whole numbers above)."""
+    return f"{value:.1f}" if value < 10 else f"{value:g}"
+
+
+def chip(text: str, kind: str = "ok") -> str:
+    return f'<span class="chip-{kind}">{safe(text)}</span>'
+
+
+def show_matched_conditions(program: dict) -> None:
+    """Green badges for the conditions this result was filtered on, and one grey line for the rest.
+
+    The catalogue has no minimum grade, language score or deadline for any programme, so these are
+    named as "not in this data" rather than shown as "needs checking" one by one (feedback 1-3).
+    """
+    context = v2_context(st.session_state.get("search") or {})
+    matched = matched_conditions(program, context)
+    chips = []
+    if matched["country"]:
+        chips.append(chip("✅ " + t(COUNTRIES.get(matched["country"], matched["country"]))))
+    if matched["degree"]:
+        chips.append(chip("✅ " + t({"undergraduate": "Undergraduate", "master": "Master", "phd": "PhD"}
+                                    .get(matched["degree"], matched["degree"]))))
+    for field in matched["fields"]:
+        chips.append(chip("✅ " + t(FIELDS.get(field, field))))
+    tuition = program.get("tuition") or {}
+    if matched["budget"]:
+        amount = (f" · {tuition['amount']:,.0f} {tuition.get('currency', '')}/{t(tuition.get('period') or 'year')}"
+                  if isinstance(tuition.get("amount"), (int, float)) else "")
+        chips.append(chip("✅ " + t("Within your budget") + amount))
+    if chips:
+        st.markdown('<div class="chips">' + "".join(chips) + "</div>", unsafe_allow_html=True)
+
+    if matched["grade_used"]:
+        grade = t("Grade: used only for the difficulty tier") + f" ({t(TIER_LABELS[program['admissionTier']])})"
+    elif context.get("academicScore") is None:
+        grade = t("Grade: not entered, not used")
+    else:
+        grade = t("Grade: this university has no difficulty indicator, not used")
+    import hashlib
+    uid = hashlib.sha256(str(program.get("programId", program)).encode()).hexdigest()[:16]
+    if st.session_state.get("official_search_" + uid):  # already searched: the comparison below says the rest
+        st.caption(grade)
         return
-    parts = []
+    st.caption(grade + " · " + t("Language and deadline: not in this data, not used for ranking. "
+                                 "Press 🔎 below to find them on the official pages and compare."))
+
+
+def show_comparison(report: str) -> None:
+    """Applicant vs. requirements found in the checked report (each value with its official link)."""
+    context = v2_context(st.session_state.get("search") or {})
+    rows, missing = compare(read_minimums(report), context)
+    if not rows and not missing:
+        return
+    st.markdown("**" + t("Your conditions vs. official requirements") + "**")
     for row in rows:
-        icon, status = STATUS_LABELS[row["status"]]
-        reason = row["reason"]
-        if reason.startswith("minimum "):
-            note = t("minimum") + " " + reason.removeprefix("minimum ")
+        link = page_link(row["url"])
+        if row["item"] == "academic":
+            value = f"{t('Minimum GPA')} {score_text(row['minimum'])} / {score_text(row['scale'])}"
+            mine = f" · {t('yours')} {score_text(float(row['yours']))}" if row["yours"] is not None else ""
+        elif row["item"] == "language":
+            value = f"{row['test']} {score_text(row['minimum'])} {t('or higher')}"
+            mine = f" · {t('yours')} {score_text(float(row['yours']))}" if row["yours"] is not None else ""
         else:
-            note = t(REASON_LABELS[reason]) if reason in REASON_LABELS else ""
-        parts.append(f"{icon} **{t(ITEM_LABELS.get(row['item'], row['item']))}** {t(status)}"
-                     + (f" ({safe(note)})" if note else ""))
-    st.markdown(f"**{t('Your conditions')}**: " + " · ".join(parts))
+            value, mine = row["text"], ""
+        if row["status"] == "value":
+            label = "📅 " if row["item"] == "deadline" else ""
+            head = f"{label}**{t(COMPARE_NAMES[row['item']])}**"
+        else:
+            kind = "ok" if row["status"] == "met" else "no"
+            head = chip(("✅ " if kind == "ok" else "❌ ") + t(COMPARE_NAMES[row["item"]]), kind)
+        st.markdown(f"{head} {safe(value)}{safe(mine)}{link}", unsafe_allow_html=True)
+    if missing:
+        st.caption(t("Not found on the official pages") + ": " + ", ".join(t(COMPARE_NAMES[m]) for m in missing)
+                   + " → " + t("check on the university website"))
+    st.caption(t("Shown only when the official page actually states the value. "
+                 "Different grade scales or another test are shown without a verdict."))
 
 
 def show_recommendation_card(program: dict) -> None:
@@ -1452,14 +1495,12 @@ def show_recommendation_card(program: dict) -> None:
         badges = []
         if program.get("admissionTier"):
             badges.append(t(TIER_LABELS[program["admissionTier"]]))
-        if program.get("budgetFit") == "within":
-            badges.append(t("Within your budget"))
         st.markdown(
             f"**{safe(program.get('programName'))}** · {country} · {degree}"
             + ("  " + " ".join(f"`{b}`" for b in badges) if badges else "")
         )
 
-        show_conditions(program)
+        show_matched_conditions(program)
         show_requirement_summary(program)
 
         sources = program.get("requirementSources") or {}

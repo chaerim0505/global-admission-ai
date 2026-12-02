@@ -1,24 +1,8 @@
-"""Screen messages from midterm-2 feedback 1-3: card conditions, search timeout, sign-up failures."""
+"""Screen messages from midterm-2 feedback 1-3: search timeout, sign-up failures."""
 
 import requests
 
-from admission.recommend_v2 import requirement_status
-from admission.ui_status import account_error, condition_rows, error_kind, error_message
-
-
-def test_card_rows_put_not_met_first_and_keep_missing_data_as_needs_check():
-    program = {"minimumGpa": 3.0, "minimumGpaScale": 4.0, "budgetFit": "within", "languageRequirements": None,
-               "applicationDeadline": "2027-01-15"}
-    context = {"academicScore": 2.8, "maximumScore": 4.0, "gradingSystem": "gpa"}
-    rows = condition_rows(requirement_status(program, context))
-    assert [(r["item"], r["status"]) for r in rows] == [
-        ("academic", "unmet"), ("tuition", "met"), ("language", "needs_check")]
-
-
-def test_a_published_deadline_is_not_shown_as_met_but_a_missing_one_is_checked():
-    assert condition_rows([{"item": "deadline", "status": "met", "reason": "2027-01-15"}]) == []
-    assert condition_rows([{"item": "deadline", "status": "needs_check", "reason": "not_recorded"}])[0]["status"] == "needs_check"
-    assert condition_rows(None) == []
+from admission.ui_status import account_error, error_kind, error_message
 
 
 def test_search_errors_are_told_apart():

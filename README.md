@@ -104,7 +104,7 @@ RAG and Embedding-based AI Agent
 
 ### 4단계. 공식 입학 요건 확인
 
-카드의 **🔎 Search official admission requirements** 를 누릅니다(10–30초). 학력·어학 요건, 학비, 장학금, 마감일이 정리되고, 내용 옆에 **그 내용이 적힌 공식 페이지 링크**가 붙습니다.
+카드의 **🔎 Search official admission requirements** 를 누릅니다(보통 10–30초, 최대 2분). 맨 위 **내 조건과 공식 요건 비교**에서 공식 페이지에 적힌 최소 GPA·어학 점수를 내 점수와 비교해 ✅/❌로 보여 주고, 마감일도 함께 보여 줍니다. 값마다 **그 내용이 적힌 공식 페이지 링크**가 붙고, 찾지 못한 항목은 회색 줄로 알려 줍니다. 학비·장학금 등 전체 내용은 **전체 조사 내용**을 펼쳐서 봅니다.
 
 ### 5단계. 장학금 확인
 
@@ -122,7 +122,7 @@ RAG and Embedding-based AI Agent
 | 6 | 정상 | 영어로 질문: "I want a master's in computing in Korea" | 답변과 화면 문구 모두 영어 | AC21 | RV-01–RV-03 |
 | 7 | 금지 | 영국 · 석사 · 국적 미국 | Chevening 표시, GREAT · Commonwealth(국가 목록 밖)는 숨김, 교내 장학금은 판정하지 않음 | AC26 | RV-15, RV-17 |
 | 8 | 금지 | 카드에서 🔎 Search official admission requirements | 대학 공식 도메인에서 실제로 열리는 링크만 표시, 비공식·없는 페이지 링크는 제거. 2분이 넘으면 멈추고 다시 누르라고 안내 | AC28, AC23 | RL-01–RL-06, `test_requirement_finder.py`, RV-13, `test_ui_status.py` |
-| 9 | 경계 | 카드의 **내 조건** 줄 (어학 점수 없이 검색) | 학비·성적은 충족/미충족, 공식 기준이 없거나 점수를 안 넣은 항목은 "확인 필요"(미충족으로 단정하지 않음) | AC5, AC24 | `test_ui_status.py`, `test_requirement_status.py` |
+| 9 | 경계 | 카드의 조건 표시 → 🔎 누른 뒤 비교 (IELTS 7.0 입력) | 카드: 실제로 거른 조건만 초록 배지(국가·학위·분야·예산), 성적·어학·마감일이 어떻게 쓰였는지 회색 한 줄. 🔎 뒤: 공식 페이지에 적힌 최소 GPA·IELTS와 비교해 ✅/❌, 만점이 다르거나 다른 시험이면 값만, 못 찾은 항목은 회색 한 줄 | AC5, AC28 | `test_requirement_compare.py`, RL-01–RL-06 |
 
 ---
 

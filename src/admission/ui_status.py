@@ -1,34 +1,15 @@
-"""Plain rules behind three screen messages (midterm-2 feedback 1-3), kept here so they can be tested
+"""Plain rules behind two screen messages (midterm-2 feedback 1-3), kept here so they can be tested
 without Streamlit. frontend/app.py translates the returned English keys with t().
 
-- condition_rows: which of the applicant's conditions each card meets, does not meet, or cannot check yet
 - error_kind: why a Gemini call (official requirement search) failed
 - account_error: what to tell the user when sign-up or sign-in cannot reach the server
 """
 
 from __future__ import annotations
 
-ORDER = {"unmet": 0, "met": 1, "needs_check": 2}
-
 TIMEOUT_MESSAGE = "The official site search took too long and was stopped. Please press the button again."
 QUOTA_MESSAGE = "Gemini API quota exceeded. Please try again later."
 CONNECTION_MESSAGE = "Could not reach Gemini. Check the internet connection and press the button again."
-
-
-def condition_rows(requirements: list[dict] | None) -> list[dict]:
-    """Rows to show on a card, not-met first. Missing data stays needs_check (AC5), never unmet.
-
-    A recorded deadline only means the date is published, not that the applicant meets it,
-    so a deadline is shown only when it still has to be checked.
-    """
-    rows = []
-    for check in requirements or []:
-        if check.get("item") == "deadline" and check.get("status") == "met":
-            continue
-        if check.get("status") not in ORDER:
-            continue
-        rows.append({"item": check["item"], "status": check["status"], "reason": str(check.get("reason") or "")})
-    return sorted(rows, key=lambda row: ORDER[row["status"]])
 
 
 def error_kind(error: BaseException) -> str:
