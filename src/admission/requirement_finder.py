@@ -608,10 +608,17 @@ def clean_links(text: str, check, render) -> str:
     return "\n".join(kept)
 
 
+NEGATION = re.compile(r"\b(?:not|no|never|without|exempt(?:ed|ion)?|waived?|unnecessary)\b|n't|않|없|불필요|면제")
+
+
 def statement_on_page(statement: str, page_text: str) -> bool:
     """Is this sentence backed by the page? Its numbers must be on the page, and at least half of its
-    (Latin-script) content words. A Korean sentence is checked by its numbers and names only."""
+    (Latin-script) content words. A Korean sentence is checked by its numbers and names only.
+    A sentence that says something is NOT needed (exempt, waived, 면제) needs such a word on the page too:
+    matching words alone would turn "IELTS is required" into "IELTS is not required"."""
     if not page_text:
+        return False
+    if NEGATION.search(statement.lower()) and not NEGATION.search(page_text):
         return False
     numbers = [n.replace(",", "") for n in re.findall(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", statement)]
     for number in numbers:
