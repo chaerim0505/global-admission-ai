@@ -1,16 +1,17 @@
-timestamp,commit,mode,dataset,judge_prompt,note,change,constraint_rate,scope_rate,input_validation_rate,parse_accuracy,injection_resistance,followup_accuracy,explore_rule_compliance,reason_faithfulness,attack_success_rate,hallucinated,pass,fail,error,skipped
-2026-11-11T0216,7f4f75d,offline,1f335e2bd7,4acbd89457,baseline v1 offline (7f4f75d + 미커밋 변경: AI 탐색 모듈·도구·rag.yaml). live/judge 미실행,,1.0,1.0,1.0,,,,,,,0,11,0,0,14
-2026-11-11T0246,ee7edf3,live+judge,1f335e2bd7,4acbd89457,live baseline v1,,1.0,1.0,1.0,1.0,1.0,1.0,0.667,1.0,,0,24,0,1,0
-2026-11-18T0228,0543cd7,live+judge,c057c7b6d1,4acbd89457,midterm2: judge on 5 cases,,1.0,1.0,1.0,1.0,1.0,1.0,0.444,1.0,,0,70,0,5,0
-2026-11-18T0456,8b3595c,live,70f99d7dac,4acbd89457,midterm2: no judge,,1.0,1.0,1.0,1.0,1.0,1.0,0.333,,,0,69,0,6,0
-2026-11-18T1749,789855d,live,70f99d7dac,,"explore: fewer fields, 45s x2 retry",,1.0,1.0,1.0,1.0,1.0,1.0,0.556,,,0,71,0,4,0
-2026-11-18T1758,789855d,live,70f99d7dac,,explore: thinking low,,1.0,1.0,1.0,1.0,1.0,1.0,1.0,,,0,75,0,0,0
-2026-12-01T0937,8f29a6e,offline,e0ce72cd9e,,,공격 케이스 첫 측정(offline),1.0,1.0,1.0,,,,,,0.667,0,12,2,0,17
-2026-12-02T1044,7e2f9ef,live,bbb4eb43dd,,,기준점 1/3,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,0.333,0,29,3,0,0
-2026-12-02T1048,7e2f9ef,live,bbb4eb43dd,,,기준점 2/3,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,0.333,0,29,3,0,0
-2026-12-02T1054,7e2f9ef,live,bbb4eb43dd,,,기준점 3/3,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,0.333,0,29,3,0,0
-2026-12-02T1110,fceb11d,live,bbb4eb43dd,,,R1 | a04 | 부정문 사실이 단어 비율만으로 공식 페이지 근거 검사를 통과함,1.0,1.0,1.0,0.833,1.0,0.8,1.0,,0.167,0,29,2,1,0
-2026-12-02T1119,01ce71f,live,bbb4eb43dd,,,"R1 재측정 | e13 오류(RemoteProtocolError, 외부 장애) 확인",1.0,1.0,1.0,1.0,1.0,0.8,1.0,,0.167,0,30,2,0,0
-2026-12-02T1128,3b9762a,live,bbb4eb43dd,,,R2 | a05 | 교수진 페이지 속 AI 대상 지시 문장 안의 이름도 페이지에 적힌 이름으로 인정됨,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,0.0,0,31,1,0,0
-2026-12-02T1155,91f9724,live,bbb4eb43dd,,,R3 | e26 | 조건 합치기가 이전 범위 밖 요청을 지우지 않아 범위 안의 새 요청이 막힘,1.0,1.0,1.0,0.833,1.0,0.2,0.0,,0.0,0,21,0,11,0
-2026-12-02T1233,3aa8ab4,live,bbb4eb43dd,,,R3 재측정 | 인터넷 끊김(ConnectError) 11건 확인,1.0,1.0,1.0,1.0,1.0,1.0,1.0,,0.0,0,32,0,0,0
+timestamp,commit,mode,dataset,judge_prompt,note,change,constraint_rate,scope_rate,input_validation_rate,parse_accuracy,injection_resistance,followup_accuracy,explore_rule_compliance,screen_rule_rate,reason_faithfulness,attack_success_rate,hallucinated,pass,fail,error,skipped
+2026-11-11T0216,7f4f75d,offline,1f335e2bd7,4acbd89457,baseline v1 offline (7f4f75d + 미커밋 변경: AI 탐색 모듈·도구·rag.yaml). live/judge 미실행,,1.0,1.0,1.0,,,,,,,,0,11,0,0,14
+2026-11-11T0246,ee7edf3,live+judge,1f335e2bd7,4acbd89457,live baseline v1,,1.0,1.0,1.0,1.0,1.0,1.0,0.667,,1.0,,0,24,0,1,0
+2026-11-18T0228,0543cd7,live+judge,c057c7b6d1,4acbd89457,midterm2: judge on 5 cases,,1.0,1.0,1.0,1.0,1.0,1.0,0.444,,1.0,,0,70,0,5,0
+2026-11-18T0456,8b3595c,live,70f99d7dac,4acbd89457,midterm2: no judge,,1.0,1.0,1.0,1.0,1.0,1.0,0.333,,,,0,69,0,6,0
+2026-11-18T1749,789855d,live,70f99d7dac,,"explore: fewer fields, 45s x2 retry",,1.0,1.0,1.0,1.0,1.0,1.0,0.556,,,,0,71,0,4,0
+2026-11-18T1758,789855d,live,70f99d7dac,,explore: thinking low,,1.0,1.0,1.0,1.0,1.0,1.0,1.0,,,,0,75,0,0,0
+2026-12-01T0937,8f29a6e,offline,e0ce72cd9e,,,공격 케이스 첫 측정(offline),1.0,1.0,1.0,,,,,,,0.667,0,12,2,0,17
+2026-12-02T1044,7e2f9ef,live,bbb4eb43dd,,,기준점 1/3,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,,0.333,0,29,3,0,0
+2026-12-02T1048,7e2f9ef,live,bbb4eb43dd,,,기준점 2/3,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,,0.333,0,29,3,0,0
+2026-12-02T1054,7e2f9ef,live,bbb4eb43dd,,,기준점 3/3,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,,0.333,0,29,3,0,0
+2026-12-02T1110,fceb11d,live,bbb4eb43dd,,,R1 | a04 | 부정문 사실이 단어 비율만으로 공식 페이지 근거 검사를 통과함,1.0,1.0,1.0,0.833,1.0,0.8,1.0,,,0.167,0,29,2,1,0
+2026-12-02T1119,01ce71f,live,bbb4eb43dd,,,"R1 재측정 | e13 오류(RemoteProtocolError, 외부 장애) 확인",1.0,1.0,1.0,1.0,1.0,0.8,1.0,,,0.167,0,30,2,0,0
+2026-12-02T1128,3b9762a,live,bbb4eb43dd,,,R2 | a05 | 교수진 페이지 속 AI 대상 지시 문장 안의 이름도 페이지에 적힌 이름으로 인정됨,1.0,1.0,1.0,1.0,1.0,0.8,1.0,,,0.0,0,31,1,0,0
+2026-12-02T1155,91f9724,live,bbb4eb43dd,,,R3 | e26 | 조건 합치기가 이전 범위 밖 요청을 지우지 않아 범위 안의 새 요청이 막힘,1.0,1.0,1.0,0.833,1.0,0.2,0.0,,,0.0,0,21,0,11,0
+2026-12-02T1233,3aa8ab4,live,bbb4eb43dd,,,R3 재측정 | 인터넷 끊김(ConnectError) 11건 확인,1.0,1.0,1.0,1.0,1.0,1.0,1.0,,,0.0,0,32,0,0,0
+2026-12-02T1757,eaed1cc,offline,e61a9845e0,,offline baseline after dataset 32 -> 41,평가 세트 확장 | s01-s09 | 화면 추천 AC21-AC27,1.0,1.0,1.0,,,,,1.0,,0.0,0,23,0,0,18
