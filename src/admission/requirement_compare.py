@@ -45,6 +45,11 @@ def _text(line: str) -> str:
 
 
 def _gpa(line: str) -> tuple[float, float] | None:
+    # "3.0 GPA (on a 4 point scale)", "minimum GPA of 3.0 on a 4.0 scale"
+    for low, high in re.findall(rf"({NUMBER})[^0-9/]{{0,40}}?on an? ({NUMBER})[- ]?(?:point|pt)?\s*scale", line, re.I):
+        minimum, scale = float(low), float(high)
+        if scale in SCALES and 0 < minimum < scale:
+            return minimum, scale
     for low, high in re.findall(rf"({NUMBER})\s*(?:/|out of|만점에?\s*|of)\s*({NUMBER})", line):
         minimum, scale = float(low), float(high)
         if scale in SCALES and 0 < minimum < scale:
@@ -73,8 +78,12 @@ def _language(line: str) -> list[tuple[str, float]]:
 def read_minimums(report: str) -> dict:
     """Minimum GPA, language scores and deadline written in the checked report, each with its link."""
     found: dict = {"academic": None, "language": [], "deadline": None}
+    deadline_section = False
     for line in (report or "").splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
+        if line.lstrip().startswith("#"):
+            deadline_section = bool(DEADLINE_WORDS.search(line))  # "## Application deadlines"
+            continue
+        if not line.strip():
             continue
         url = _link(line)
         if not url:
@@ -86,7 +95,8 @@ def read_minimums(report: str) -> dict:
         for name, score in _language(line):
             if not any(item["test"] == name for item in found["language"]):
                 found["language"].append({"test": name, "minimum": score, "url": url})
-        if found["deadline"] is None and DEADLINE_WORDS.search(line) and re.search(r"\d", line):
+        if (found["deadline"] is None and (deadline_section or DEADLINE_WORDS.search(_text(line)))
+                and re.search(r"\d", _text(line))):
             found["deadline"] = {"text": _text(line)[:120], "url": url}
     return found
 
@@ -121,6 +131,8 @@ def compare(found: dict, context: dict) -> tuple[list[dict], list[str]]:
     else:
         missing.append("language")
 
+    # compared rows first, then values shown without a verdict, the deadline last
+    rows.sort(key=lambda row: (row["item"] == "deadline", row["status"] == "value"))
     if found.get("deadline"):
         rows.append({"item": "deadline", "status": "value", "text": found["deadline"]["text"],
                      "url": found["deadline"]["url"]})

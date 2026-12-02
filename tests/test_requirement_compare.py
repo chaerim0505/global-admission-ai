@@ -41,7 +41,8 @@ def test_met_and_not_met_only_when_comparable():
 
 def test_different_grade_scale_is_never_judged():
     rows, _ = compare(read_minimums(REPORT), {**CONTEXT, "maximumScore": 4.5, "academicScore": 3.9})
-    assert rows[0]["status"] == "value" and rows[0]["yours"] is None
+    academic = next(r for r in rows if r["item"] == "academic")
+    assert academic["status"] == "value" and academic["yours"] is None
 
 
 def test_items_not_found_are_listed_not_failed():
@@ -67,3 +68,27 @@ def test_matched_conditions_are_what_was_filtered():
                                        "engineeringFields": ["computing"], "academicScore": 3.5})
     assert out == {"country": "US", "degree": "master", "fields": ["computing"], "budget": True, "grade_used": True}
     assert matched_conditions(program, {})["grade_used"] is False
+
+
+# Shape of a real report (University of Washington PMP, deployed app 2026-12-02): GPA written as
+# "3.0 GPA (on a 4 point scale)", the deadline line has no word "deadline", TOEFL listed before IELTS.
+UW_LIKE = """## Academic requirements
+- Applicants must have earned at least a 3.0 GPA (on a 4 point scale) for credits earned (🔗 [cs.example.edu/eligibility](https://cs.example.edu/eligibility)).
+## English / language requirements
+- TOEFL iBT 92 or higher (🔗 [cs.example.edu/how-to-apply](https://cs.example.edu/how-to-apply)).
+- IELTS 7.0 or higher (🔗 [cs.example.edu/how-to-apply](https://cs.example.edu/how-to-apply)).
+## Application deadlines
+- Autumn quarter intake: July 1 (🔗 [cs.example.edu/how-to-apply](https://cs.example.edu/how-to-apply))
+"""
+
+
+def test_point_scale_wording_deadline_section_and_compared_rows_first():
+    context = {**CONTEXT, "languageTestScore": 7.5}
+    found = read_minimums(UW_LIKE)
+    assert (found["academic"]["minimum"], found["academic"]["scale"]) == (3.0, 4.0)
+    assert "July 1" in found["deadline"]["text"]
+    rows, missing = compare(found, context)
+    assert missing == []
+    assert [(r["item"], r.get("test"), r["status"]) for r in rows] == [
+        ("academic", None, "met"), ("language", "IELTS", "met"), ("language", "TOEFL", "value"),
+        ("deadline", None, "value")]
