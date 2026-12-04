@@ -131,3 +131,41 @@ def test_both_parts_are_asked_at_once_and_a_slow_part_does_not_hide_the_other(mo
     assert any("## Academic requirements" in p and "## Tuition fees" not in p for p in prompts)
     assert "IELTS 6.5" in out["text"] and out["missing"] == ["costs"]
     assert osr._cache == {}                                      # an incomplete result is asked again next time
+
+
+def test_the_sdk_client_stays_open_during_the_calls(monkeypatch):
+    """Regression for q-bc85de79: 'Cannot send a request, as the client has been closed'."""
+    import weakref
+
+    class Models(FakeModels):
+        def __init__(self, owner):
+            self.owner = weakref.ref(owner)
+
+        def generate_content(self, model, contents, config):
+            if self.owner() is None:   # the SDK closes a client once nothing refers to it
+                raise RuntimeError("Cannot send a request, as the client has been closed.")
+            return super().generate_content(model, contents, config)
+
+    class Client:
+        def __init__(self, **kwargs):
+            self.models = Models(self)
+
+    kwargs = lambda **k: SimpleNamespace(**k)  # noqa: E731
+    genai = ModuleType("google.genai")
+    genai.Client = Client
+    genai.types = SimpleNamespace(Tool=kwargs, GoogleSearch=kwargs, GenerateContentConfig=kwargs,
+                                  ThinkingConfig=kwargs, HttpOptions=kwargs)
+    google = ModuleType("google")
+    google.genai = genai
+    monkeypatch.setitem(sys.modules, "google", google)
+    monkeypatch.setitem(sys.modules, "google.genai", genai)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(osr, "_cache", {})
+    monkeypatch.setattr(osr, "resolve_url", lambda u: "https://grad.example.edu/english")
+    monkeypatch.setattr(osr, "fetch_page_text", lambda url: PAGES.get(url, (404, "")))
+    monkeypatch.setattr(osr, "_on_domain", lambda url, domains, check_alias=False: "example.edu" in url)
+    monkeypatch.setattr(osr, "official_domains", lambda name, country: ("example.edu",))
+
+    out = osr.research({"programId": "p-open", "universityName": "Example University", "programName": "MS CS",
+                        "degreeLevel": "master", "country": "US"}, english=True)
+    assert "IELTS 6.5" in out["text"] and out["missing"] == []

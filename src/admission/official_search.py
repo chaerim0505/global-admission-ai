@@ -183,8 +183,10 @@ def _research(program: dict, english: bool, unknown_site: str, client, low_think
         if not api_key:
             raise ValueError("GEMINI_API_KEY is missing.")
 
-    def client_for(timeout_ms: int):
-        return given or genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout_ms))
+    # One client for the whole search, kept in this variable until both calls end. A client made inside an
+    # expression is closed by the SDK as soon as nothing refers to it, which broke the call in flight
+    # ("Cannot send a request, as the client has been closed", 2026-12-04, q-bc85de79).
+    client = given or genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=GEMINI_MS))
 
     domains = program_domains(program)
     if not domains:
@@ -197,23 +199,23 @@ def _research(program: dict, english: bool, unknown_site: str, client, low_think
         except Exception:  # older SDK without thinking_level
             config = None
 
-    def ask(prompt: str, timeout_ms: int):
+    def ask(prompt: str):
         nonlocal config
         try:
-            return client_for(timeout_ms).models.generate_content(
+            return client.models.generate_content(
                 model=model, contents=prompt, config=config or types.GenerateContentConfig(**base))
         except Exception as error:
             if config is None or not ("400" in str(error) or "INVALID_ARGUMENT" in str(error)):
                 raise
             config = None  # the model does not accept thinking_level: once more with the default
-            return client_for(timeout_ms).models.generate_content(
+            return client.models.generate_content(
                 model=model, contents=prompt, config=types.GenerateContentConfig(**base))
 
     def run_group(group: str) -> dict:
         """One call and its link checks; a failure is returned, not raised, so the other group still shows."""
         started_group = time.perf_counter()
         try:
-            response = ask(build_prompt(program, domains, english, group), GEMINI_MS)
+            response = ask(build_prompt(program, domains, english, group))
         except Exception as error:
             return {"group": group, "error": error, "gemini_ms": round((time.perf_counter() - started_group) * 1000)}
         gemini_ms = round((time.perf_counter() - started_group) * 1000)
