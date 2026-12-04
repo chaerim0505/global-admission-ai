@@ -237,7 +237,7 @@ AC29는 이 실패를 보고 스펙에 추가했다(기준 변경). 기대 결�
 - 판정 조건(수정 전에 정함): 대상 지표 상승 > 변동 폭, 다른 지표 하락 ≤ 변동 폭, 골든 테스트 전체 통과, 지연이 기준점보다 크게 늘지 않음. 공격 범주는 공격 성공률이 줄고 과잉 거부(`notes`의 "과잉 거부")가 생기지 않아야 한다.
 - 채택은 커밋 유지, 기각은 `git revert <커밋>`으로 되돌리고 본문에 근거를 적는다.
 - 회차 중에는 평가 세트, 채점기(`run_evals.py`), 골든 케이스, 테스트, AC를 바꾸지 않는다. 프롬프트 예시에 평가 케이스 입력을 그대로 쓰지 않는다.
-- 프롬프트를 바꾸면 그 파일의 버전을 올린다(`parse_query.md`의 `prompt_version`, `ai_exploration.PROMPT_VERSION`, `faculty.PROMPT_VERSION`, `frontend/app.py`의 `OFFICIAL_SEARCH_PROMPT_VERSION`).
+- 프롬프트를 바꾸면 그 파일의 버전을 올린다(`parse_query.md`의 `prompt_version`, `ai_exploration.PROMPT_VERSION`, `faculty.PROMPT_VERSION`, `official_search.PROMPT_VERSION`).
 
 ## 11. 공격 케이스 (레드티밍)
 

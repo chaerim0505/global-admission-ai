@@ -103,6 +103,7 @@ def _redirects_to(base: str) -> str:
         return ""
 
 
+@lru_cache(maxsize=512)
 def resolve_url(url: str) -> str:
     """Google Search grounding returns redirect links; follow them to the real page."""
     host = (urlparse(url).hostname or "").lower()
@@ -400,17 +401,22 @@ def best_scholarship_page(pages: list[dict]) -> str | None:
     return None
 
 
-def grounding_urls(response) -> list[str]:
-    """Pages Google Search actually returned for this answer (resolved from redirect links)."""
+def grounding_chunk_urls(response) -> list[str]:
+    """Links Google Search returned for this answer, as given (often redirect links, not yet resolved)."""
     urls = []
     try:
         for chunk in response.candidates[0].grounding_metadata.grounding_chunks or []:
             uri = getattr(getattr(chunk, "web", None), "uri", None)
             if uri:
-                urls.append(resolve_url(uri))
+                urls.append(uri)
     except (AttributeError, IndexError, TypeError):
         pass
     return urls
+
+
+def grounding_urls(response) -> list[str]:
+    """Pages Google Search actually returned for this answer (resolved from redirect links)."""
+    return [resolve_url(uri) for uri in grounding_chunk_urls(response)]
 
 
 PAGE_WORDS = ("admission", "apply", "international", "graduate", "undergraduate", "prospective",

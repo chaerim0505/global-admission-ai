@@ -333,7 +333,7 @@ KO.update({
     'check on the university website': '대학 웹사이트에서 직접 확인',
     'Shown only when the official page actually states the value. Different grade scales or another test are shown without a verdict.': '공식 페이지 본문에 그 값이 실제로 적혀 있을 때만 표시합니다. 성적 만점이 다르거나 다른 시험이면 충족 여부 없이 값만 보여 줍니다.',
     'Full research notes': '전체 조사 내용',
-    'Takes up to 2 minutes. You can cancel while it runs.': '최대 2분 걸립니다. 찾는 중에 취소할 수 있습니다.',
+    'Stops after 2.5 minutes at most. You can cancel while it runs; a programme searched in the last day opens at once.': '최대 2분 30초 뒤에는 멈춥니다. 찾는 중에 취소할 수 있고, 하루 안에 조사한 과정은 바로 열립니다.',
     'Cancel': '취소',
     'The official site search took too long and was stopped. Please press the button again.': '공식 사이트 검색이 너무 오래 걸려 멈췄습니다. 버튼을 다시 눌러 주세요.',
     'Could not reach Gemini. Check the internet connection and press the button again.': 'Gemini에 연결하지 못했습니다. 인터넷 연결을 확인하고 버튼을 다시 눌러 주세요.',
@@ -343,4 +343,8 @@ KO.update({
     'The server had a problem saving or reading accounts. Please try again in a moment.': '서버에서 계정 정보를 저장하거나 읽지 못했습니다. 잠시 후 다시 시도해 주세요.',
     'Creating your account... The first request can take up to a minute.': '계정을 만드는 중입니다... 첫 요청은 최대 1분 걸릴 수 있습니다.',
     'Signing in... The first request can take up to a minute.': '로그인 중입니다... 첫 요청은 최대 1분 걸릴 수 있습니다.',
+})
+KO.update({
+    'Tuition and scholarships did not finish in time. Press the button again to look them up.': '학비·장학금 조사는 시간 안에 끝나지 않았습니다. 버튼을 다시 누르면 다시 찾습니다.',
+    'Academic, language and deadline requirements did not finish in time. Press the button again to look them up.': '학력·어학·마감일 조사는 시간 안에 끝나지 않았습니다. 버튼을 다시 누르면 다시 찾습니다.',
 })

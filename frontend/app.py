@@ -22,7 +22,6 @@ def _secret(name: str, default: str) -> str:
 
 API_BASE_URL = _secret("API_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
 # show_official_search()의 프롬프트를 바꾸면 올린다(추적 기록에 남는 버전).
-OFFICIAL_SEARCH_PROMPT_VERSION = "official_search v2"  # v2 (2026-12-02): GPA as minimum/scale, one test per line
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +40,8 @@ from admission.chat_summary import (  # noqa: E402
     unsupported_message,
 )
 from admission import trace  # noqa: E402
+from admission import official_search  # noqa: E402
+from admission.official_search import clean_report_links, official_link_noting_blocked, page_link, program_domains  # noqa: E402
 from admission.requirement_compare import compare, matched_conditions, read_minimums  # noqa: E402
 from admission.ui_status import account_error, error_message  # noqa: E402
 from admission.recommend_v2 import (  # noqa: E402
@@ -1144,141 +1145,9 @@ TIER_LABELS = {
     "safety": "Safety",
     "unknown": "Difficulty not available",
 }
-def program_domains(program: dict) -> tuple[str, ...]:
-    found = official_domains(program.get("universityNameEnglish") or program["universityName"], program.get("country"))
-    domains = [d for d in [program.get("officialDomain"), *found] if d]
-    return tuple(dict.fromkeys(d.lower().removeprefix("www.") for d in domains))
-
-
-def official_link_ok(url: str, domains: tuple[str, ...]) -> str | None:
-    """Real official page for this link (redirects followed), or None if it is off-site or does not open."""
-    from admission.requirement_finder import _on_domain, fetch_page_text, resolve_url
-
-    url = resolve_url(url.rstrip(".,);"))
-    if not _on_domain(url, domains, check_alias=True):
-        return None
-    status, _ = fetch_page_text(url)
-    return url if status == 200 else None
-
-
-def official_link_noting_blocked(url: str, domains: tuple[str, ...], blocked: list[str],
-                                 unanswered: set | None = None) -> str | None:
-    """official_link_ok, and an official page that refuses automatic reading (403) is noted in `blocked`.
-
-    A blocked page is never used to confirm a fact; it is only offered as a link for the user to open.
-    """
-    from admission.requirement_finder import _on_domain, fetch_page_text, resolve_url
-
-    url = resolve_url(url.rstrip(".,);"))
-    if not _on_domain(url, domains, check_alias=True):
-        return None
-    status, _ = fetch_page_text(url)
-    if status == 403 and url not in blocked:
-        blocked.append(url)
-    if status is None and unanswered is not None:
-        unanswered.add(url)  # no answer at all (time-out or refused connection)
-    return url if status == 200 else None
-
-
-def clean_report_links(text: str, domains: tuple[str, ...], blocked: list[str] | None = None,
-                       unanswered: set | None = None) -> str:
-    """Keep each fact only with an official link whose page actually states it."""
-    from admission.requirement_finder import fetch_page_text, keep_supported_facts
-    blocked = [] if blocked is None else blocked
-    return keep_supported_facts(text, lambda u: official_link_noting_blocked(u, domains, blocked, unanswered),
-                                lambda url: fetch_page_text(url)[1],
-                                lambda url: page_link(url).removeprefix(" · "))
-
-
-OFFICIAL_SEARCH_TIMEOUT_MS = 120_000  # the card gives up after this (feedback 1-3)
-OFFICIAL_SEARCH_GEMINI_MS = 90_000
-
-
 def research_official_site(program: dict, english: bool, unknown_site: str) -> dict:
-    """Gemini researches the programme on the official site; every link and fact is then checked.
-
-    Runs in a background thread (see show_official_search), so it must not use st.* or t():
-    messages it may need are passed in. Returns the result stored for the card.
-    """
-    import os
-
-    from dotenv import load_dotenv
-    from google import genai
-    from google.genai import types
-
-    from admission.requirement_finder import grounding_urls
-
-    load_dotenv(ROOT / ".env")
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY is missing.")
-
-    domains = program_domains(program)
-    if not domains:
-        raise ValueError(unknown_site)
-    university = program.get("universityNameEnglish") or program.get("universityName", "")
-    degree = {"undergraduate": "undergraduate (bachelor's)", "master": "master's", "phd": "PhD"}.get(
-        program.get("degreeLevel"), program.get("degreeLevel", ""))
-    start = program.get("programPageUrl") or f"https://{domains[0]}"
-    language = "English" if english else "Korean"
-
-    prompt = f"""You are an international university admissions research assistant.
-Research this programme for an INTERNATIONAL applicant, using ONLY the university's official website
-({", ".join(domains)} and their subdomains), including its admission guide (prospectus / 모집요강) PDFs.
-
-University: {university}
-Programme: {program.get("programName")}
-Degree: {degree}
-Start from: {start}
-
-Write these sections:
-
-## Academic requirements
-Required qualification, minimum GPA if published, country-specific rules for international applicants.
-
-## English / language requirements
-IELTS, TOEFL iBT, TOPIK, Duolingo or other tests with minimum scores, and which admission year it applies to.
-
-## Tuition fees
-Amount, currency, per year or semester, international student tuition.
-
-## Scholarships
-Each scholarship for international students: name, what it gives, conditions.
-
-## Application deadlines
-Intake and exact dates if published.
-
-## Official sources
-The official pages you used.
-
-Rules:
-- After each fact, put the URL of the official page where that exact fact is written, in full
-  (https://...). For a scholarship, use the page of that scholarship; for tuition, the fees page.
-  A fact without such a link will be removed.
-- Only official university pages. No blogs, agents, rankings or document-sharing sites.
-- Do not invent anything. If a section is not on the official site, leave that section out.
-  Do not write "NOT VERIFIED" or "not found".
-- Do not convert grades or predict admission.
-- Write a minimum GPA as minimum/scale exactly as the page gives it (e.g. 3.0/4.0), and each test with its
-  overall minimum score (e.g. IELTS 6.5, TOEFL iBT 90), one fact per line.
-- Write in {language}."""
-
-    # the model gets 90 s; the rest of OFFICIAL_SEARCH_TIMEOUT_MS is for checking the links it gave
-    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=OFFICIAL_SEARCH_GEMINI_MS))
-    response = client.models.generate_content(
-        model=model, contents=prompt,
-        config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0),
-    )
-    blocked: list[str] = []
-    unanswered: set = set()
-    text = clean_report_links(response.text or "", domains, blocked, unanswered)
-    citations = []
-    for url in dict.fromkeys(grounding_urls(response)):
-        good = official_link_noting_blocked(url, domains, blocked, unanswered)
-        if good and good not in citations:
-            citations.append(good)
-    return {"text": text, "sources": citations, "model": model, "blocked": blocked[:6], "unanswered": len(unanswered)}
+    """Runs in a background thread (see show_official_search): no st.* calls here."""
+    return official_search.research(program, english, unknown_site)
 
 
 @st.cache_resource
@@ -1286,7 +1155,7 @@ def search_pool():
     """Threads for the official searches, shared by all sessions of this app."""
     from concurrent.futures import ThreadPoolExecutor
 
-    return ThreadPoolExecutor(max_workers=4, thread_name_prefix="official-search")
+    return ThreadPoolExecutor(max_workers=16, thread_name_prefix="official-search")  # a given-up search keeps its thread until it ends
 
 
 def log_official_search(program: dict, english: bool, started: float, done: dict, outcome: str | None = None) -> str:
@@ -1296,10 +1165,11 @@ def log_official_search(program: dict, english: bool, started: float, done: dict
         input={"programId": program.get("programId"), "university": program.get("universityName"),
                "programme": program.get("programName"), "language": "en" if english else "ko"},
         results={"facts": len(facts), "sources": done.get("sources") or [], "blocked": done.get("blocked") or [],
-                 "unanswered": done.get("unanswered") or 0},
+                 "unanswered": done.get("unanswered") or 0, "timings": done.get("timings") or {},
+                 "missing": done.get("missing") or []},
         outcome=outcome or ("error" if done.get("error") else
                             ("facts_shown" if facts or done.get("sources") else "no_fact_confirmed")),
-        error=done.get("errorType"), prompt_version=OFFICIAL_SEARCH_PROMPT_VERSION)
+        error=done.get("errorType"), prompt_version=official_search.PROMPT_VERSION)
 
 
 @st.fragment(run_every=2)
@@ -1307,7 +1177,7 @@ def official_search_progress(program: dict, uid: str, english: bool) -> None:
     """While a search runs: elapsed time and a Cancel button; the rest of the page stays usable.
 
     Polls every 2 seconds. A finished search is stored and the page redrawn; after
-    OFFICIAL_SEARCH_TIMEOUT_MS the search is given up with a message (feedback 1-3: time-out and cancel).
+    official_search.TIMEOUT_MS the search is given up with a message (feedback 1-3: time-out and cancel).
     """
     import time
 
@@ -1316,7 +1186,7 @@ def official_search_progress(program: dict, uid: str, english: bool) -> None:
     if not job:
         return
     future, elapsed = job["future"], time.perf_counter() - job["started"]
-    if future.done() or elapsed * 1000 > OFFICIAL_SEARCH_TIMEOUT_MS:
+    if future.done() or elapsed * 1000 > official_search.TIMEOUT_MS:
         if future.done():
             try:
                 done = future.result()
@@ -1358,7 +1228,7 @@ def show_official_search(program: dict) -> None:
         return
 
     if st.button("🔎 " + t("Search official admission requirements"), key="official_btn_" + uid,
-                 help=t("Takes up to 2 minutes. You can cancel while it runs.")):
+                 help=t("Stops after 2.5 minutes at most. You can cancel while it runs; a programme searched in the last day opens at once.")):
         st.session_state.pop(state_key, None)
         future = search_pool().submit(research_official_site, program, english,
                                       t("Official university website is not known for this result."))
@@ -1374,6 +1244,10 @@ def show_official_search(program: dict) -> None:
         return
     st.markdown("### " + t("AI Admission Requirements Research"))
     st.caption("Gemini · " + result.get("model", "") + " · " + t("Each fact is shown only with the official page that states it."))
+    if "costs" in (result.get("missing") or []):
+        st.caption(t("Tuition and scholarships did not finish in time. Press the button again to look them up."))
+    if "requirements" in (result.get("missing") or []):
+        st.caption(t("Academic, language and deadline requirements did not finish in time. Press the button again to look them up."))
     if not (result.get("text") or "").strip() and not result.get("sources"):
         # every fact was removed: no official page could be opened to confirm it
         if result.get("blocked"):
@@ -1401,18 +1275,6 @@ def show_official_search(program: dict) -> None:
 def v2_context(context: dict) -> dict:
     """Search context for recommend_v2 (same rule as the evals: recommend_v2.screen_context)."""
     return screen_context(context)
-
-
-def page_link(url: str | None) -> str:
-    """The page address itself as a clickable link, e.g. grad.uw.edu/admission/apply."""
-    if not url:
-        return ""
-    from urllib.parse import urlparse
-    parts = urlparse(url)
-    text = (parts.hostname or "").removeprefix("www.") + parts.path.rstrip("/")
-    if len(text) > 60:
-        text = text[:57] + "..."
-    return f" · 🔗 [{text}]({url})"
 
 
 def show_requirement_summary(program: dict) -> None:
