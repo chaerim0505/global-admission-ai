@@ -644,6 +644,42 @@ def statement_on_page(statement: str, page_text: str) -> bool:
     return sum(w in page_text for w in words) / len(words) >= 0.5
 
 
+LINK_LABEL = re.compile(r"^(?:url|link|source|sources|official page|출처|링크)\s*[:：-]?\s*$", re.I)
+
+
+def _has_content(statement: str) -> bool:
+    """Does the line say something besides a label such as "URL:" or "Source:"?"""
+    rest = re.sub(r"[\s()\[\]`*•·:：,.;\-–—🔗]+", " ", statement).strip()
+    return bool(rest) and not LINK_LABEL.match(rest)
+
+
+def attach_link_lines(text: str) -> str:
+    """Put a link written on its own line ("- URL: https://...") after the fact on the line above it.
+
+    With low thinking the model sometimes writes a fact and then its link on the next line (trace q-0aad9293,
+    2026-12-04): the fact had no link and was dropped, and only "URL: ..." stayed on the card.
+    """
+    md_link = r"\[([^\]]+)\]\((" + URL_RE + r")\)"
+    out: list[str] = []
+    for line in text.splitlines():
+        links = re.findall(URL_RE, line)
+        statement = re.sub(URL_RE, " ", re.sub(md_link, lambda m: m.group(1), line))
+        if links and not _has_content(statement):
+            for i in range(len(out) - 1, -1, -1):
+                above = out[i]
+                if not above.strip():
+                    continue
+                if above.lstrip().startswith("#"):
+                    break
+                if not re.search(URL_RE, above):
+                    out[i] = above.rstrip() + " (" + " ".join(u.rstrip(".,;:") for u in links) + ")"
+                break
+            out.append(line)  # dropped later as a link with no fact
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def keep_supported_facts(text: str, check, page_text, render) -> str:
     """Keep a fact only together with an official link whose page actually says it.
 
@@ -654,6 +690,7 @@ def keep_supported_facts(text: str, check, page_text, render) -> str:
     """
     from concurrent.futures import ThreadPoolExecutor
 
+    text = attach_link_lines(text)
     urls = list(dict.fromkeys(u.rstrip(".,;:") for u in re.findall(URL_RE, text)))
     with ThreadPoolExecutor(max_workers=8) as pool:
         real = dict(zip(urls, pool.map(check, urls)))
@@ -670,6 +707,8 @@ def keep_supported_facts(text: str, check, page_text, render) -> str:
             continue  # a fact with no source
         statement = re.sub(md_link, lambda m: m.group(1), line)
         statement = re.sub(URL_RE, " ", statement)
+        if not _has_content(statement):
+            continue  # a link with no fact ("URL: ...", "Source: ...") states nothing
         supported = {u for u in found if real.get(u) and statement_on_page(statement, pages.get(u, ""))}
         if not supported:
             continue

@@ -40,7 +40,7 @@
 | AC22, AC24, AC25 5개 대학·예산·난이도 | — | 적용 | RV-04–RV-12, RV-18 |
 | AC23, AC27 실재 과정·출처 표시 | — | 적용 | RV-04, RV-13, `test_unified_catalogue.py` |
 | AC26 장학금 안내 | — | 적용 | RV-14–RV-17 |
-| AC28 카드 링크·요건 항목 | — | 적용 (공식 요건 조사 버튼) | RL-01–RL-06, `test_requirement_finder.py` |
+| AC28 카드 링크·요건 항목 | — | 적용 (공식 요건 조사 버튼) | RL-01–RL-08, `test_requirement_finder.py` |
 
 케이스 파일: GC는 `tests/harness/golden_cases.yaml`, RV는 `recommend_v2_cases.yaml`, AX는 `ai_exploration_cases.yaml`, IF는 `intake_followup_cases.yaml`, AD는 `advisor_cases.yaml`, RL은 `report_link_cases.yaml`, API는 `api_cases.yaml`.
 

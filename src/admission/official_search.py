@@ -35,7 +35,7 @@ from admission.requirement_finder import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-PROMPT_VERSION = "official_search v3"  # v3 (2026-12-04): two parallel calls, low thinking; v2: GPA as minimum/scale
+PROMPT_VERSION = "official_search v4"  # v4: URL on the same line as its fact; v3: two parallel calls, low thinking
 TIMEOUT_MS = 150_000       # the card gives up after this (feedback 1-3)
 GEMINI_MS = 110_000        # each of the two calls; the rest is for checking the links (8 at a time, 6 s a page)
 CACHE_SECONDS = 24 * 3600  # official pages change rarely; a day-old result is still checked content
@@ -129,8 +129,8 @@ Start from: {start}
 Write these sections:
 {sections}
 Rules:
-- After each fact, put the URL of the official page where that exact fact is written, in full
-  (https://...). For a scholarship, use the page of that scholarship; for tuition, the fees page.
+- After each fact, ON THE SAME LINE, put the URL of the official page where that exact fact is written,
+  in full (https://...). Never put a URL on a line of its own. For a scholarship, use the page of that scholarship; for tuition, the fees page.
   A fact without such a link will be removed.
 - Only official university pages. No blogs, agents, rankings or document-sharing sites.
 - Do not invent anything. If a section is not on the official site, leave that section out.

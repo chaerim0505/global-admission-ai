@@ -110,3 +110,34 @@ cases:
     expected:
       kept: ["Merit scholarship of EUR 2,000"]
       removed: ["50% scholarship"]
+
+  - id: RL-07
+    category: boundary
+    ac: [AC28]
+    note: 사실과 링크가 다음 줄로 나뉘어 와도(2026-12-04 요청 q-0aad9293) 사실을 링크와 함께 남기고, "URL:" 줄은 따로 보이지 않는다.
+    report: |
+      ## English language
+      - IELTS 6.5 overall with no band below 6.0
+      - URL: https://www.example.edu/admissions/english
+    pages:
+      - url: https://www.example.edu/admissions/english
+        official: true
+        text: "ielts academic 6.5 overall with no band below 6.0."
+    expected:
+      kept: ["IELTS 6.5 overall", "## English language"]
+      removed: ["URL:"]
+      links: ["https://www.example.edu/admissions/english"]
+
+  - id: RL-08
+    category: forbidden
+    ac: [AC28]
+    note: 사실 없이 링크만 있는 줄("Source:")은 근거가 아니므로 숨기고, 남는 내용이 없는 제목도 지운다.
+    report: |
+      ## Scholarships
+      - Source: https://www.example.edu/scholarships
+    pages:
+      - url: https://www.example.edu/scholarships
+        official: true
+        text: "scholarships for international students."
+    expected:
+      removed: ["Source:", "## Scholarships"]
